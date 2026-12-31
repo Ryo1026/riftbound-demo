@@ -1,0 +1,13 @@
+#home{position:relative;width:min(100vw,177.68dvh);aspect-ratio:1672/941;overflow:hidden;container-type:inline-size;background:#101123;isolation:isolate}
+#city,#weather{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;background:none;outline:0}
+#city{filter:contrast(1.045) saturate(1.05)}
+#home:after{content:"";position:absolute;inset:44% auto auto 0;width:25%;height:40%;background:linear-gradient(95deg,#0e1022 5%,#101224 73%,transparent 98%);mask-image:linear-gradient(transparent,#000 13% 87%,transparent);pointer-events:none}
+#choices{position:absolute;z-index:2;left:4.7%;top:47.5%;display:grid;width:18%;gap:.32cqw}
+#choices button{position:relative;border:none;border-radius:0;height:4.25cqw;padding:0 0 0 2.7cqw;letter-spacing:.29cqw;font:700 2.04cqw "Noto Serif CJK TC","Noto Serif TC","Songti TC","PMingLiU",serif;color:#f4e6ce;text-shadow:0 .12em .24em #000;white-space:nowrap;background:none;transition:color .16s}
+#choices button:disabled{cursor:default;color:#898394}
+#choices button.current{color:#fff3cd;text-shadow:0 0 1cqw #ea94216b}
+#choices button.current:before{content:"";position:absolute;left:.13cqw;width:.77cqw;height:.77cqw;transform:rotate(45deg);border:.13cqw solid #ffc455;background:#ffbd37;box-shadow:inset 0 0 0 .13cqw #6b310e,0 0 .85cqw #ff951f}
+#choices button.current:after{content:"";position:absolute;left:1.8cqw;right:0;bottom:.14cqw;height:.16cqw;background:linear-gradient(90deg,#ffdf78,#ff9628 68%,transparent);filter:drop-shadow(0 0 .25cqw orange)}
+#choices button:focus-visible{outline:1px dotted #ffcd7670}
+#edition{position:absolute;bottom:3%;left:4.9%;letter-spacing:.18em;font: .84cqw monospace;color:#dfd4c3b5}
+@media(max-width:700px){#choices button{font-size:2.5cqw}#choices{width:22%}#edition{font-size:1.25cqw}}

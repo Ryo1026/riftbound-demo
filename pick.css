@@ -1,0 +1,137 @@
+#pick{position:fixed;inset:0;overflow:hidden;isolation:isolate;background:#221b20;color:#fff2de}
+#glass{
+ position:absolute;inset:0 0 0 auto;width:min(61vw,108.445dvh);pointer-events:none;
+ background:linear-gradient(115deg,rgba(28,21,27,.69),rgba(21,19,29,.79));
+ -webkit-backdrop-filter:blur(1.35vw) saturate(135%);
+ backdrop-filter:blur(1.35vw) saturate(135%);
+ --fade:linear-gradient(to right,transparent 0%,#000 13%);
+ -webkit-mask-image:var(--fade);mask-image:var(--fade)
+}
+#pickLayout{position:absolute;right:0;top:50%;transform:translateY(-50%);width:min(100vw,177.78dvh);aspect-ratio:16/9;container-type:inline-size;text-shadow:0 .09em .28em #170e15a8}
+#stats text{paint-order:stroke;stroke:#24192388;stroke-width:2px}
+#stats polygon[fill=none],#stats path{stroke:#ffe6c659}
+#roster button{box-shadow:inset 0 1px #fff1df18,0 .25cqw 1.1cqw #140c1419}
+/* After preview scaling, the canvas spans 44.34%–70.66%. The roster begins at 70%. */
+#demo{clip-path:inset(-5% 2.51% -5% -5%);filter:drop-shadow(0 .3cqw .4cqw #1e10183b)}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+ #glass{overflow:hidden}
+ #glass:before{content:"";position:absolute;inset:0 0 0 auto;width:100vw;background:url(ember-wide.png) left top / cover;filter:blur(1.35vw);opacity:.24;z-index:-1}
+}
+#pickHead{position:absolute;left:48%;right:4%;height:13%;border-bottom:1px solid #ffe2bd40;display:flex;align-items:center;gap:1.1cqw}
+#pickHead b{font:900 2.1cqw serif;letter-spacing:.24cqw}
+#pickHead em{font:700 .84cqw monospace;color:#ffb77c;letter-spacing:.16cqw}
+#pick button{font-size:1.22cqw;justify-content:center;border-radius:.55cqw;padding:0;gap:1cqw}
+#pick button:focus-visible{outline:.15cqw solid #ffbd64;outline-offset:.2cqw}
+#pickBack{margin-left:auto;color:#efceac;padding:.4cqw!important}
+#fighterName{position:absolute;left:43%;width:25%;top:16%;text-align:center;color:#ffab67;font:italic 900 1.75cqw system-ui;letter-spacing:.11em}
+#fighterName b{color:#ffedd2;font:900 2.2cqw serif}
+#pick canvas{outline:0;background:none}
+#demo{position:absolute;left:41.5%;width:28%;top:19%;height:32%;pointer-events:none}
+#skillBar{position:absolute;left:46%;width:19%;top:51%;display:grid;grid-template-columns:2.6cqw minmax(0,1fr) 2.6cqw;align-items:center;justify-items:center;text-align:center;font:700 1.45cqw serif;letter-spacing:.2cqw}
+#skillBar button{width:2.6cqw;height:2.6cqw;color:#ffab63;font:2.6cqw/1 serif}
+#progress{background:#ffffff25;width:9cqw;height:.15cqw;margin:.45cqw auto 0}
+#progress:before{content:"";display:block;width:var(--pct,0%);height:100%;background:#ff9253}
+#stats{position:absolute;left:43.5%;width:24%;top:60%;height:36%;stroke:none;overflow:visible}
+#lineup{position:absolute;right:4%;top:19%;width:26%}
+#roster{display:grid;grid-template-columns:repeat(3,1fr);gap:.85cqw}
+#roster button{position:relative;aspect-ratio:1;min-width:0;overflow:hidden;background:linear-gradient(145deg,#fff2d528,#100f1e40);border:1px solid #ffedcc40;border-radius:1cqw}
+#roster button[aria-pressed]{border-width:.21cqw}
+#roster button canvas{height:100%;width:100%}
+#roster button:disabled{cursor:default}
+#roster button:disabled:after{content:"";width:1.35cqw;height:1.35cqw;border:1px solid #ffedcc50;transform:rotate(45deg);background:radial-gradient(#ffe2be88 0 15%,transparent 17%)}
+#roster #emberSlot{border:.21cqw solid #ffb565;background:linear-gradient(135deg,#ee7536,#832e15);box-shadow:0 0 1.6cqw #f4772940}
+#roster button b{position:absolute;bottom:0;left:0;color:#291a1a;background:#ffb565;padding:.1cqw .8cqw;font:italic 900 1cqw system-ui;clip-path:polygon(0 0,100% 0,80% 100%,0 100%)}
+#pick #confirmPick{margin-top:3.35cqw;width:100%;height:4.6cqw;border:1px solid #ffbd78;background:linear-gradient(110deg,#ffb35c,#f67b30);color:#271916;font:900 1.75cqw serif;letter-spacing:.22cqw;box-shadow:0 .45cqw 1.6cqw #0003}
+#confirmPick span{position:absolute;right:1.8cqw}
+#pick #confirmPick:hover{filter:brightness(1.14)}
+@media(max-aspect-ratio: 4/3){
+ #glass:before{background-position:20% center}
+}
+@media(max-aspect-ratio: 1/1){
+ #glass{inset:43% 0 0;width:100%;--fade:linear-gradient(to bottom,transparent,#000 12%);background:linear-gradient(#241b24aa,#211b22 58%)}
+ #pickLayout{width:min(156vw,101dvh);top:71.5%;right:1%}
+}
+#fighterPreview{
+ position:absolute;inset:0;pointer-events:none;
+ transform-origin:55.5% 56%;
+ transform:translateX(2%) scale(.94)
+}
+#fighterPreview #skillBar{pointer-events:auto}
+#roster button[aria-pressed=false] b{display:none}
+#roster #emberSlot[aria-pressed=false]{border-color:#bc8059;box-shadow:none}
+#roster #monkSlot{background:linear-gradient(140deg,#82d9f7,#16336a)}
+#roster #monkSlot[aria-pressed=true]{border-color:#b0f3ff;box-shadow:0 0 1.6cqw #25bcfe70}
+#monkSlot b,#pick.ice #confirmPick{background:linear-gradient(120deg,#b2faff,#5aa9ff);border-color:#cffaff}
+#pick.ice #glass{background:linear-gradient(115deg,#142841b8,#0a1126d4)}
+#pick.ice #glass:before{background-image:url(freezel-wide.png)}
+#pick.ice #fighterName,#pick.ice #skillBar button{color:#82ddff}
+#pick.ice #stats polygon:last-of-type{stroke:#92edff;fill:#459ef880}
+#pick.ice #stats circle{fill:#9fefff}
+#pick.ice #progress:before{background:#72dcff}
+#sheets{width:min(1000px,96vw);max-height:90dvh;overflow:auto;background:#111e32;border-color:#7fb8de}
+#dismiss{position:sticky;top:0;background:#243957;float:right;z-index:1}
+#posesGrid,#archerGrid,#scorpionGrid,#sentinelGrid,#iceGrid,#electricGrid,#stateGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:8px;margin:16px auto 24px;clear:both}
+#sheets canvas{background:none;outline:none}
+#sheets div div{padding:6px 4px 10px;text-align:center;background:#293b53;border-radius:6px;color:#def6ff}
+@media(max-width:780px){header span{display:none}header nav{width:100%;overflow:auto;white-space:nowrap}}
+#guide,#sheets{scrollbar-width:none}
+#guide::-webkit-scrollbar,#sheets::-webkit-scrollbar{display:none}
+#guide{width:min(580px,94vw)}
+#moves section{padding:12px 0;border-bottom:1px solid #ffffff24}
+#moves section div{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+#moves section div+div{margin-top:6px}
+#moves section span,#moves em{margin-left:auto;font:700 14px system-ui;color:#9adcfb}
+#moves em{color:#f8ce99}
+#moves section p{margin:6px 0 0;color:#ddd9e4;font-size:15px}
+#moves h3{color:#ffe3b5;margin-bottom:0}
+#roster #raiSlot{background:linear-gradient(145deg,#8655bd,#311957)}
+#roster #raiSlot[aria-pressed=true]{border-color:#ffe269;box-shadow:0 0 1.6cqw #b784ff70}
+#pick.thunder #glass{background:linear-gradient(120deg,#22152bb5,#201133d9)}
+#pick.thunder #glass:before{background-image:url(raika-wide.png)}
+#pick.thunder #stats polygon:last-of-type{stroke:#e2baff;fill:#b05bff77}
+#pick.thunder #fighterName,#pick.thunder #skillBar button{color:#ffdb69}
+#pick.thunder #confirmPick,#raiSlot b{background:linear-gradient(120deg,#ffef98,#f5af38)}
+#moves summary{cursor:pointer;padding:14px 0;color:#ffe3b5;font-size:18px}
+#opponents{border-radius:14px;background:linear-gradient(145deg,#2c2336,#151322);box-shadow:0 18px 90px #0009}
+#opponents h2{margin:6px 0 20px}
+#opponents small{display:block;letter-spacing:.09em;color:#efbc85;font-size:12px}
+#opponents button{display:flex;width:100%;gap:15px;justify-content:flex-start;text-align:left;margin-top:10px;padding:7px 14px;height:auto;background:linear-gradient(110deg,#573757,#292234);font-size:19px;border-radius:9px}
+#opponents #bowman{background:linear-gradient(110deg,#23504b,#1a2732)}
+#opponents button:is(:hover,:focus-visible){border-color:#ffd18a;box-shadow:0 0 0 1px #ffd18a}
+#opponents canvas{width:74px;height:74px;background:none;outline:0}
+#opponents span{display:block}
+#opponents span small{margin-top:6px;color:#e0d5c6}
+#opponents #cancelEnemy{justify-content:center;background:transparent;font-size:15px;padding:12px}
+
+#moves section{display:block;margin:0;padding:16px 0}
+#moves section div:first-child{gap:6px 12px}
+#moves section b{font-size:14px;color:#ff9085}
+#moves section small{color:#e6dfe9;font-size:13px}
+#moves section div+div{display:grid;grid-template-columns:minmax(0,1fr) fit-content(44%);gap:12px;background:transparent;font-size:14px;overflow-wrap:anywhere}
+#moves section em{margin:0;text-align:right;justify-self:end;background:transparent}
+#moves section p{background:#fff0cf0c;border-radius:5px;padding:8px 10px;line-height:1.55}
+#moves section span.inputs{margin:0;padding:4px 0;color:#fff1d7;line-height:1.8}
+
+/* Two independent crops of the original print. Coordinates in source fractions. */
+.folio{visibility:hidden;pointer-events:none;isolation:isolate}
+#pick:not(.ice):not(.thunder) .ember,#pick.ice .freezel,#pick.thunder .raika{visibility:visible}
+.folio{--print:url(ember-wide.png);--paper:#ffead0;--art:min(168dvh,117vw);--mid:52%;--cut:17.4%;--base:14.6%;--rule:26.9%;--ink:63%}
+.folio.freezel{--print:url(freezel-wide.png);--paper:#ffe8d4;--art:177.7dvh;--mid:50%;--cut:18.2%;--base:14.65%;--rule:27.4%;--ink:67%}
+.folio.raika{--print:url(raika-wide.png);--art:min(162dvh,96vw);--cut:15.8%;--base:15%;--rule:27.4%;--ink:58%}
+.folio{position:absolute;inset:0;background:var(--paper)}
+.folio:before{content:'';position:absolute;inset:-5%;background:var(--print) left center/cover;filter:blur(22px);mask-image:linear-gradient(90deg,transparent 40%,black 58%)}
+.folio .portrait{position:absolute;inset:var(--mid) auto auto 0;transform:translateY(-50%);width:var(--art);height:auto;max-width:none;clip-path:polygon(0 var(--base),var(--cut) var(--base),var(--cut) 3.4%,var(--rule) 3.4%,var(--rule) 0,100% 0,100% 100%,0 100%);mask-image:linear-gradient(transparent,#000 2%,#000 98%,transparent)}
+.signature{position:absolute;top:1.4%;left:1%;width:min(24vw,41dvh);aspect-ratio:460/140;background:var(--print) left top/363.48% auto;clip-path:polygon(0 0,100% 0,100% 22%,var(--ink) 22%,var(--ink) 98%,0 98%);mix-blend-mode:multiply;filter:contrast(1.25) brightness(1.18)}
+.folio.raika .signature{aspect-ratio:460/143}
+@media(max-aspect-ratio:1/1){
+ .folio.ember,.folio.raika{--art:min(88dvh,151vw);--mid:25%}
+ .folio.freezel{--art:110dvh;--mid:31%}
+ .signature{width:min(38vw,22dvh);top:.6%}
+ .folio:before{mask-image:linear-gradient(transparent 35%,black 60%)}
+}
+#skillTitle{display:block;white-space:nowrap;padding-left:.2cqw}
+#pick.ice #skillTitle{font-size:1.32cqw;letter-spacing:.1cqw;white-space:nowrap}
+
+#opponents #scorpion{background:linear-gradient(110deg,#572d74,#271831)}
+
+#opponents #sentinel{background:linear-gradient(110deg,#715029,#2a201c)}
