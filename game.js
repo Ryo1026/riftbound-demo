@@ -333,6 +333,7 @@ const mirrorRange={rx:150,ry:63,height:145}
 function burstMirror(){
  const m=player.mirror
  if(battle.debug)traceZone(7,'冰鏡遁',m.x,m.y,mirrorRange.rx,mirrorRange.ry,'<'+mirrorRange.height,'oval')
+ for(const p of battle.columns)if(Math.hypot((p.x-m.x)/mirrorRange.rx,(p.y-m.y)/mirrorRange.ry)<=1)shakeColumn(p)
  player.mirror=null;player.mirrorBurst={x:m.x,y:m.y,life:.34}
  eachFoe(()=>{
   if(battle.enemy.height<mirrorRange.height&&Math.hypot((battle.targetX-m.x)/mirrorRange.rx,(battle.targetY-m.y)/mirrorRange.ry)<=1)
@@ -468,6 +469,7 @@ function thunderTick(b){
  if(!b.finished){
   const from=player.x
   player.x=clamp(b.origin+b.dir*250*Math.min(1,(b.time-thunderStart)/.06),66,1214)
+  for(const p of battle.columns)if(columnTime(p,from,player.y,player.x-from,0,0,36)<Infinity)shakeColumn(p)
   if(battle.debug)traceZone(8,'迅雷',(b.origin+player.x)/2,player.y,Math.abs(player.x-b.origin)/2+foeBox(battle.enemy).half,36,'<105','box','lock')
   eachFoe(()=>{
    if(!battle.enemy.hp||battle.enemy.down||battle.enemy.protect||battle.enemy.height>=105||Math.abs(battle.targetY-player.y)>=36||b.marks.has(battle.enemy))return
@@ -589,6 +591,7 @@ function silenceTick(b,dt){
  b.nextHit=due
  if(battle.debug&&first<due)traceZone(12,'凝霜俱寂 '+due,player.x,player.y,340,silenceRadiusY,'<152','oval')
  if(!pull&&first>=due)return
+ if(first<due&&first<skillById[12].hits)tapColumns((d,l)=>Math.hypot(d/340,l/silenceRadiusY)<=1)
  if(first<=skillById[12].hits&&due>skillById[12].hits)smashArea((d,l)=>Math.hypot(d/340,l/silenceRadiusY)<=1)
  eachFoe(()=>{
   if(battle.round||!battle.enemy.hp||battle.enemy.protect||battle.enemy.down||battle.enemy.height>=152)return
@@ -656,6 +659,11 @@ function sunset(b){
  if(b.landed||b.time<moonDive-1e-8)return
  const slash=(d,l,h)=>d>=-25&&d<=111&&l<=44&&h>=player.z-104&&h<=player.z+92
  if(battle.debug)traceZone(14,'落霞',player.x+43*player.facing,player.y,68,44,Math.max(0,Math.ceil(player.z-104))+'–'+Math.floor(player.z+92))
+ for(const p of battle.columns){
+  if(!b.struck.has(p)&&slash((p.x-player.x)*player.facing,Math.abs(p.y-player.y),Math.min(180,player.z))){
+   b.struck.add(p);shakeColumn(p)
+  }
+ }
  clearProjectiles(slash)
  eachFoe(()=>{
   if(!battle.enemy.hp||battle.enemy.down||battle.enemy.protect)return
@@ -1221,7 +1229,8 @@ function barrageTick(b,dt){
  while(b.punch<punches.length&&b.time+1e-9>=punches[b.punch]){
   const last=++b.punch===punches.length,reach=last?123:104
   if(battle.debug)traceZone(11,'炎獄連打 '+b.punch,player.x+player.facing*reach/2,player.y,reach/2,39,'<105')
-  if(last)smashArea((d,l)=>d>=0&&d<=reach+40&&l<63)
+  const contact=last?smashArea:tapColumns
+  contact((d,l)=>d>=0&&d<=reach+40&&l<63)
   clearProjectiles((d,l,h)=>d>=0&&d<=reach&&l<39&&h<120)
   let nearest=Infinity,target=null
   eachFoe(()=>{
@@ -1332,6 +1341,7 @@ function dashTick(b,dt){
  if(b.time>=b.nextHit)b.hit=false
  if(!player.cast||b.hit||b.time+1e-9<DASH_WIND)return
  if(battle.debug)traceZone(2,'炎突',player.x+player.facing*48,player.y,48,36,'<95')
+ if(!b.wallUntil||b.time>=b.wallUntil){tapColumns((d,l)=>d>=0&&d<136&&l<60);b.wallUntil=b.time+.12}
  clearProjectiles((d,l,h)=>d>=0&&d<96&&l<36&&h<95)
  eachFoe(()=>{
  let dist=(battle.targetX-player.x)*player.facing,lane=Math.abs(player.y-battle.targetY)
@@ -1444,20 +1454,46 @@ function resolveColumn(x,y,oldX,oldY,box){
   .sort((a,b)=>dist(a)-dist(b))[0]||[oldX,oldY]
 }
 function placeColumn(x,y){
- if(battle.columns.length>=3||battle.columns.some(p=>Math.abs(p.x-x)<170&&Math.abs(p.y-y)<128))return
- // Keep a continuous lane along one edge. Do not spawn outside the telegraph.
- if(y<490||y>654)return
- const lane=side=>[...battle.columns,{y}].every(p=>Math.abs(p.y-side)>56)
- if(!lane(464)&&!lane(680))return
- battle.columns.push({x,y,born:battle.time})
+ // Replace only bases touched by the original site, never a neighbour at the fallback.
+ const overlaps=p=>Math.abs(p.x-x)<80&&Math.abs(p.y-y)<48
+ const keep=battle.columns.filter(p=>!overlaps(p))
+ if(keep.length>=3)return
+ const obstacles=keep.map(p=>[p,80,48])
+ for(const actor of [player,...battle.foes.filter(f=>f.hp)]){
+  const box=actor===player?body:foeBox(actor)
+  obstacles.push([actor,40+box.half,24+box.depth])
+ }
+ // The closest point outside axis-aligned boxes lies on a projected edge or corner.
+ const xs=[x,108,1172],ys=[y,490,654,521,623]
+ for(const [p,w,h] of obstacles){
+  xs.push(p.x-w,p.x+w);ys.push(p.y-h,p.y+h)
+ }
+ let best,dist=Infinity
+ for(const b of ys){
+  if(b<490||b>654)continue
+  if(![464,680].some(side=>Math.abs(b-side)>56&&keep.every(p=>Math.abs(p.y-side)>56)))continue
+  for(const a of xs){
+   if(a<108||a>1172)continue
+   const d=(a-x)**2+(b-y)**2
+   if(d>=dist||obstacles.some(([p,w,h])=>Math.abs(a-p.x)<w-1e-8&&Math.abs(b-p.y)<h-1e-8))continue
+   best={x:a,y:b,born:battle.time};dist=d
+  }
+ }
+ if(!best)return
+ if(keep.length!==battle.columns.length)destroyColumns(overlaps)
+ battle.columns.push(best)
+}
+function shakeColumn(p){p.impact=battle.time}
+function tapColumns(test){
+ for(const p of battle.columns)if(test((p.x-player.x)*player.facing,Math.abs(p.y-player.y)))shakeColumn(p)
 }
 function shotWall(s,dt){
- let time=Infinity
+ let time=Infinity,wall
  for(const p of battle.columns){
   const t=columnTime(p,s.x,s.y,speedX(s)*dt,speedY(s)*dt,10,6)*dt
-  if(t<time&&(!s.arrow||arrowHeight(s.age+t)<=180))time=t
+  if(t<time&&(!s.arrow||arrowHeight(s.age+t)<=180)){time=t;wall=p}
  }
- return time
+ return {time,wall}
 }
 
 function stopQueen(e){
@@ -1520,6 +1556,7 @@ function ignite(blocked=false){
  battle.enemy.burn=blocked ? .5 : 1;battle.enemy.ticks=0;battle.enemy.burnTicks=blocked?4:8
 }
 function status(dt){
+ player.burn=dec(player.burn,dt)
  player.blockTime=dec(player.blockTime,dt)
  player.x+=breakSlide(player.broken,dt,player.breakDir);player.broken=dec(player.broken,dt);
  player.down=dec(player.down,dt);player.protection=dec(player.protection,dt)
@@ -1632,8 +1669,8 @@ function resolveClashes(dt){
  battle.clashes=battle.clashes.filter(p=>(p.age+=dt)<.28)
  const events=[]
  for(const a of battle.shots){
-  const time=shotWall(a,dt)
-  if(Number.isFinite(time))events.push({a,time})
+  const {time,wall}=shotWall(a,dt)
+  if(Number.isFinite(time))events.push({a,time,wall})
  }
  for(let i=0;i<battle.shots.length;i++)for(let j=i+1;j<battle.shots.length;j++){
   const a=battle.shots[i],b=battle.shots[j]
@@ -1644,9 +1681,10 @@ function resolveClashes(dt){
  }
  if(!events.length)return
  const spent=new Set()
- for(const {a,b,time} of events.sort((l,r)=>l.time-r.time)){
+ for(const {a,b,time,wall} of events.sort((l,r)=>l.time-r.time)){
   if(spent.has(a)||spent.has(b))continue
   if(!b){
+   shakeColumn(wall)
    spent.add(a)
    battle.clashes.push({x:a.x+speedX(a)*time,y:a.y+speedY(a)*time-78,age:0})
    continue
@@ -1692,6 +1730,10 @@ function magic(dt){
 
 const queenArt=new Image()
 queenArt.src='nefra.webp'
+const gazeRange=676,gazeHalf=Math.PI/12
+function inGaze(dx,dy){
+ return dx>=0&&Math.abs(dy)<=dx*Math.tan(gazeHalf)&&Math.hypot(dx,dy)<=gazeRange
+}
 const tells={jab:.38,fang:.55,gaze:1.2,pillar:.85,sand:.15}
 function queenStart(e,move){
  e.action=move;e.elapsed=0;e.fired=0;e.walk=false
@@ -1729,11 +1771,12 @@ function queenRelease(e,move){
  const dx=(player.x-x)*dir,dy=Math.abs(player.y-y)
  if(move==='fang')battle.shots.push({x:x+dir*32,y,dir,slope:0,hostile:true,fang:true})
  if(move==='jab'){
+  for(const p of battle.columns)if(columnTime(p,x,y,dir*145,0,0,38)<Infinity)shakeColumn(p)
   const reaches=(a,b)=>Math.abs(y-b)<=38&&(a-x)*dir>=0&&(a-x)*dir<=145&&!covered(x,y,a,b)
   if(player.mirror&&reaches(player.mirror.x,player.mirror.y))player.mirror.hit=true
   if(player.z<64&&reaches(player.x,player.y)&&!playerInvulnerable()&&!triggerReturn(x))queenHit(14,dir,'block')
  }
- if(move==='gaze'&&dx>=0&&dx<=520&&dy<=110&&player.facing===-dir&&!covered(x,y,player.x,player.y))controlPlayer(true)
+ if(move==='gaze'&&inGaze(dx,dy)&&player.facing===-dir&&!covered(x,y,player.x,player.y))controlPlayer(true)
  if(move==='pillar'){
   const p=e.site
   if(Math.hypot((player.x-p.x)/75,(player.y-p.y)/42)<=1&&player.z<150)
@@ -1782,7 +1825,7 @@ function queenAI(e,dt){
   if(++e.pattern%3)return queenStart(e,'jab')
  }
  if(battle.columns.length<3&&e.pattern%3===0){e.pattern++;return queenStart(e,'pillar')}
- if(d<=520&&Math.abs(dy)<=110&&!e.gazeCD&&!controlled())return queenStart(e,'gaze')
+ if(inGaze(d,dy)&&!e.gazeCD&&!controlled())return queenStart(e,'gaze')
  if(Math.abs(dy)>25){
   const next=y+Math.sign(dy)*145*dt
   const wall=battle.columns.find(p=>Math.abs(p.x-x)<76&&Math.abs(p.y-next)<42)
@@ -1878,33 +1921,32 @@ function drawFang(s){
 function drawGaze(e,t){
  const charge=Math.min(1,t/1.2),flash=Math.max(0,1-Math.abs(t-1.2)/.19)
  c.save();c.translate(e.x,e.y);c.scale(e.face,1)
- // Sweep the three exposed edges, shortening each ray at the first base.
+ // The warning uses the same arc and ground-level occluders as the hit.
+ const r=gazeRange,h=r*Math.sin(gazeHalf)
  c.beginPath();c.moveTo(0,0)
- function ray(x,y){
+ for(let i=-180;i<=180;i++){
+  const theta=i*gazeHalf/180,x=r*Math.cos(theta),y=r*Math.sin(theta)
   let u=1
   for(const p of battle.columns)u=Math.min(u,columnTime(p,e.x,e.y,x*e.face,y))
   c.lineTo(x*u,y*u)
  }
- for(let x=0;x<520;x+=4)ray(x,-110)
- for(let y=-110;y<110;y+=2)ray(520,y)
- for(let x=520;x>=0;x-=4)ray(x,110)
  c.closePath();c.clip()
- const veil=c.createLinearGradient(0,0,520,0)
+ const veil=c.createLinearGradient(0,0,r,0)
  veil.addColorStop(0,'#aaffd78a');veil.addColorStop(.6,'#20c89549');veil.addColorStop(1,'#7affd577')
  c.globalAlpha=.55+.45*charge;c.fillStyle=veil;c.fill()
  c.strokeStyle='#c6ffac';c.lineWidth=3;c.stroke()
  c.globalCompositeOperation='lighter'
  for(let i=-6;i<=6;i++){
-  const y=i*18+3*Math.sin(t*9+i)
+  const y=i*h/6+3*Math.sin(t*9+i)
   c.globalAlpha=(.13+.22*charge+.48*flash)*(i%2?.55:1)
-  c.fillStyle='#6effaf';c.beginPath();c.moveTo(0,0);c.lineTo(520,y-1-flash*6)
-  c.lineTo(520,y+1+flash*6);c.fill()
+  c.fillStyle='#6effaf';c.beginPath();c.moveTo(0,0);c.lineTo(r,y-1-flash*6)
+  c.lineTo(r,y+1+flash*6);c.fill()
  }
  for(let j=0;j<3;j++){
-  const x=(t*390+j*175)%525
-  c.globalAlpha=.45;nefraHalo(x,0,22,154,'#85ffb5ad')
+  const x=(t*390+j*r/3)%r
+  c.globalAlpha=.45;nefraHalo(x,0,22,h*1.2,'#85ffb5ad')
  }
- c.globalAlpha=flash*.52;c.fillStyle='#a9ffd0';c.fillRect(0,-110,520,220)
+ c.globalAlpha=flash*.52;c.fillStyle='#a9ffd0';c.fillRect(0,-h,r,2*h)
  c.restore()
 }
 function queenWarnings(){
@@ -1926,6 +1968,7 @@ function drawColumn(p){
  if(!queenArt.naturalWidth)return
  c.save()
  if(player.y<=p.y&&Math.abs(player.x-p.x)<80&&p.y-player.y<190)c.globalAlpha=.45
+ c.translate(blockOffset(battle.time-p.impact),0)
  const rising=battle.time-p.born<.105
  const h=rising?92:180
  c.drawImage(queenArt,5*256+79,5*256+9,98,Math.round(233*h/180),p.x-40,p.y-h,80,h)
@@ -2125,6 +2168,22 @@ function fx(id,X,Y,w,h,dir=1,alpha=1,angle=0,c=gameContext){
  c.drawImage(fireArt,sx,sy,W,H,-w/2,-h/2,w,h);c.restore()
 }
 
+function playerStatuses(){
+ const q=player.charge
+ return [
+  ['中毒',player.venom,'#edb2ff'],['燒傷',player.burn,'#ffb444'],
+  ['觸電',Math.max(q.pulses*.5-q.clock,q.lock),'#ffed79'],
+  ['麻痺',q.lock,'#ffc386'],['冰凍',player.iceTime,'#99eaff'],
+  ['石化',q.petrified,'#dedbe7']
+ ].filter(([,time])=>time>0)
+}
+function drawPlayerStatuses(){
+ let x=120
+ for(const [name,time,color] of playerStatuses()){
+  label(name+' '+Math.ceil(time)+'s',x,119,16,color,'left')
+  x+=86
+ }
+}
 function drawMagic(){
  drawClashes();drawFragments()
  for(let s of battle.shots){
@@ -2169,7 +2228,7 @@ function drawMagic(){
   if(['守住市集','左右夾擊','突破包圍','存檔點 · 赤獅關','區域安全 · 向右前進'].includes(battle.notice))label(battle.notice,640,142,22)
   else if(!player.broken)label(battle.notice,clamp(player.x,86,1194),player.y-player.z-167,15,'#ffda85')
  }
- if(player.venom)label("中毒 "+Math.ceil(player.venom)+"s",120,119,16,"#edb2ff","left")
+ drawPlayerStatuses()
  if(battle.story)chapterHud()
  else if(battle.duel){
   rect(907,60,344,19,'#221227');rect(911,64,336*battle.enemy.hp/(battle.enemy.sentinel?135:battle.enemy.scorpion?75:160),11,'#c57af5')
@@ -2369,7 +2428,10 @@ function update(dt){
  if(before>.20&&player.atk<=.20){
  if(!advance&&!player.z)player.x+=player.facing*16
  const hit=attackBox()
- if(player.rush||player.z>0&&player.z+hit.bottom<180)destroyColumns(p=>(p.x-player.x)*player.facing>=0&&(p.x-player.x)*player.facing<hit.reach+40&&Math.abs(p.y-player.y)<hit.depth+24)
+ if(player.z+hit.bottom<180){
+  const contact=player.rush?smashArea:tapColumns
+  contact((d,l)=>d>=0&&d<hit.reach+40&&l<hit.depth+24)
+ }
  const targets=battle.story?battle.foes.filter(e=>e.hp&&!e.protect&&!e.down).sort((a,b)=>(a.x-b.x)*player.facing||Math.abs(a.y-player.y)-Math.abs(b.y-player.y)):[battle.enemy]
  const strikeTarget=()=>{if(covered(player.x,player.y,battle.targetX,battle.targetY))return false
  if((battle.targetX-player.x)*player.facing>=0&&(battle.targetX-player.x)*player.facing<hit.reach+foeBox(battle.enemy).half&&Math.abs(player.y-battle.targetY)<hit.depth+foeBox(battle.enemy).depth&&player.z+hit.bottom<foeBox(battle.enemy).height+battle.enemy.height&&player.z+hit.bottom+(hit.height||60)>battle.enemy.height){
@@ -2517,6 +2579,10 @@ function paintRock(f,t,p){
 function label(s,x,y,size,color='#fff2d5',align='center'){
  c.font='900 '+size+'px monospace';c.textAlign=align;c.lineWidth=5;c.strokeStyle='#211226';c.strokeText(s,x,y);c.fillStyle=color;c.fillText(s,x,y)
 }
+function blockOffset(age){
+ const phase=age/BLOCK_TIME
+ return phase>=0&&phase<1?Math.round(2.5*(1-phase)*Math.cos(phase*4*Math.PI)):0
+}
 function rect(x,y,w,h,color){c.fillStyle=color;c.fillRect(x,y,w,h)}
 const rearArt=new Image()
 const rearURL='back-hit-039.png'
@@ -2589,8 +2655,7 @@ function drawActor(dummy,opacity=1){
  if(opacity<1)c.globalAlpha=opacity
  const block=dummy?battle.enemy.blockTime:player.blockTime
  if(block&&(dummy?battle.enemy.guard:player.guard)){
-  const phase=(BLOCK_TIME-block)/BLOCK_TIME
-  c.translate(Math.round(2.5*(1-phase)*Math.cos(phase*4*Math.PI)),0)
+  c.translate(blockOffset(BLOCK_TIME-block),0)
  }
  if(dummy&&battle.enemy.nefra){drawQueen(battle.enemy);c.restore();return}
  if(dummy&&battle.enemy.sentinel){drawSentinel(battle.enemy);c.restore();return}

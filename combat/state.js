@@ -13,7 +13,7 @@ function fighterDefaults(maxHP){
   stun:0, guard:0, blockTime:0, breakDir:0, broken:0, rearFace:0,
   down:0, protection:0, falling:false,
   // Status and owned skill effects
-  venom:0, poisonHits:0, iceTime:0, charge:{pulses:0,lock:0,clock:0,zapTime:0},
+  burn:0, venom:0, poisonHits:0, iceTime:0, charge:{pulses:0,lock:0,clock:0,zapTime:0},
   rising:null, bursts:[], lotusAfter:null,
   ward:0, insideWard:new Set(), blooms:[],
   mirror:null, mirrorBurst:null, melt:null
