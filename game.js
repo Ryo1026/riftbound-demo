@@ -141,7 +141,7 @@ function showSprites(){
   tiles(fallArt,2,2,['仰躺','起身'])
   tiles(poses[0],2,2,['火球一','火球二','昇龍焰一','昇龍焰二'])
   for(const hit of [false,true])card(moves,hit?'追尾出拳':'追尾蓄力',chaseArt,g=>drawChase(g,hit))
-  tiles(poses[1],2,2,['炎突一','炎突二','紅蓮爆破一','紅蓮爆破二'])
+  tiles(poses[1],2,2,['炎突一','炎突二','焚天紅蓮破一','焚天紅蓮破二'])
  }
  const raiLabels=frameNames.slice(0,31).concat(['空中下劈','麻痺','雷殛','石化','睡眠','冰凍命中','凍結','收刀'])
  raiLabels.splice(9,3,'拔刀','回斬','上挑');raiLabels[15]='跳斬';raiLabels[16]='空中舉刀'
@@ -260,8 +260,9 @@ function releaseLotus(b){
   }
  })
  if(shattered&&b.paid){
-  player.mp=Math.min(100,player.mp+b.paid)
-  message('破冰 · MP +'+b.paid)
+  const refund=Math.min(skillById[6].refund,b.paid)
+  player.mp=Math.min(100,player.mp+refund)
+  message('破冰 · MP +'+refund)
  }
 }
 function flyStar(s,dt){
@@ -343,7 +344,7 @@ function burstMirror(){
 
 // Electricity is independent from hit stun. Only successful rolls cancel actions.
 function electrify(target=player.charge){
- Object.assign(target,{pulses:6,clock:0,lock:0})
+ Object.assign(target,{pulses:8,clock:0,lock:0})
 }
 // Only call on a confirmed lightning hit, independently of electrification.
 function lightningHit(target=player.charge){target.zapTime=.1}
@@ -867,7 +868,7 @@ function previewEmber(g,t,n){
  g.restore()
 }
 
-function standardCombo(){return {damage:[6,12,18],rushDuration:.35,chainDuration:.29,refund:6,finish:{push:73,lift:310,rule:"break",flight:73}}}
+function standardCombo(){return {damage:[6,10,18],rushDuration:.35,chainDuration:.29,refund:6,finish:{push:73,lift:310,rule:"break",flight:73}}}
 function selectFighter(id){
  const hero=fighterById.get(id)
  if(!hero)throw RangeError('Unknown fighter '+id)
@@ -1351,7 +1352,7 @@ function dashTick(b,dt){
 function lotusTick(b){
  if(b.hit||b.time+1e-9<lotus.wind)return
  b.hit=true
- if(battle.debug)traceZone(3,'紅蓮爆破',player.x,player.y,lotus.rx,lotus.ry,'不限','oval')
+ if(battle.debug)traceZone(3,'焚天紅蓮破',player.x,player.y,lotus.rx,lotus.ry,'不限','oval')
  player.lotusAfter={x:player.x,y:player.y,start:battle.time}
  smashArea((d,l)=>Math.hypot(d/lotus.rx,l/lotus.ry)<=1)
  clearProjectiles((d,l)=>Math.hypot(d/lotus.rx,l/lotus.ry)<=1)
@@ -1920,7 +1921,9 @@ function drawFang(s){
 }
 function drawGaze(e,t){
  const charge=Math.min(1,t/1.2),flash=Math.max(0,1-Math.abs(t-1.2)/.19)
- c.save();c.translate(e.x,e.y);c.scale(e.face,1)
+ c.save()
+ c.beginPath();c.rect(66,464,1214-66,680-464);c.clip()
+ c.translate(e.x,e.y);c.scale(e.face,1)
  // The warning uses the same arc and ground-level occluders as the hit.
  const r=gazeRange,h=r*Math.sin(gazeHalf)
  c.beginPath();c.moveTo(0,0)
@@ -2291,7 +2294,7 @@ $('#book').onclick=()=>{
  const cmd=(dir,last)=>[key(6),dir,key(last)].join(' → ')
  const air='衝刺跳 → '+key(4)
  const base=[
- player.isRaika?['五連斬',0,Array(5).fill(key(4)).join(' → '),'全段可防','拔刀、回斬、上挑、低掃、終斬。各造成 5、5、6、6、14 傷害，第五刀命中時水平擊退後倒地。']:['三段連擊',0,[4,4,4].map(key).join(' → '),'第三段防崩',player.isFreezel?'掌擊、刺杖、上挑。末段擊飛。':'連續出拳，第三拳擊飛。'],
+ player.isRaika?['五連斬',0,Array(5).fill(key(4)).join(' → '),'全段可防','拔刀、回斬、上挑、低掃、終斬。各造成 5、5、6、6、14 傷害，第五刀命中時水平擊退後倒地。']:['三段連擊',0,[4,4,4].map(key).join(' → '),'第三段防崩','各造成 6、10、18 傷害。'+(player.isFreezel?'掌擊、刺杖、上挑。末段擊飛。':'連續出拳，第三拳擊飛。')],
  ['衝刺重擊',0,'奔跑 → '+key(4),'防崩','造成 24 傷害並擊飛。'],
  ['跳躍攻擊',0,'跳躍 → '+key(4),'依連段判定','可斜向起跳，離地後方向固定，出招保留慣性。'],
  ['滑行',0,'奔跑 → '+key(6),'無敵 0.2 秒','減速滑行，可穿越敵人。'],
@@ -2308,7 +2311,7 @@ $('#book').onclick=()=>{
  [skillById[11],cmd(key(2),4),'末拳防崩・燒傷','向前踏步打出五記可格擋的快拳，最後以火焰重拳水平擊飛敵人。連打期間受擊會中斷。'],
  [skillById[3],cmd(key(5),4),'無視防禦','地面蓄力 0.75 秒，造成 78 範圍傷害、燒傷與擊飛。'],
  ]
- if(player.isRaika)specials.unshift([skillById[8],cmd(front,4),'可防，仍穿越','蓄力 0.18 秒後穿越敵人。收刀造成 24 傷害與 3 秒觸電，格擋成功可免疫兩者。'])
+ if(player.isRaika)specials.unshift([skillById[8],cmd(front,4),'可防，仍穿越','蓄力 0.18 秒後穿越敵人。收刀造成 24 傷害與 4 秒觸電，格擋成功可免疫兩者。'])
  if(player.isRaika)specials.splice(1,0,[skillById[9],cmd(key(2),4),'防崩・無屬性','閉眼納刀 1.5 秒，受非彈道攻擊時穿梭反擊。消失 0.2 秒後範圍雙斬，每刀 22 傷害，第二刀命中擊倒。彈道可命中並中斷架勢。'])
  if(player.isRaika)specials.push(
  [skillById[13],cmd(key(0),4),'防崩','蓄勢 0.15 秒，向前方 60° 扇形上挑並躍起。即使揮空也能起跳，按住防禦再按攻擊可接落霞。'],
@@ -2317,7 +2320,7 @@ $('#book').onclick=()=>{
  if(player.isFreezel)specials.unshift(
  [skillById[4],cmd(key(0),5),'無視防禦','造成 26 範圍傷害並凍結。護身寒風持續 3 秒，第一名進入者受到 2 傷害並凍結，可格擋。'],
  [skillById[5],cmd(front,4),'可格擋','首名敵人受到 12 傷害並凍結。出掌前按上下調整彈道。'],
- [skillById[6],cmd(key(2),4),'防崩','造成 20 範圍傷害並凍結。破冰時改為 36 傷害、斜上擊飛，返還本次消耗一次。'],
+ [skillById[6],cmd(key(2),4),'防崩','造成 20 範圍傷害並凍結。破冰時改為 36 傷害、斜上擊飛，每次施放僅返還一次 '+skillById[6].refund+' MP。'],
  [skillById[7],cmd(front,5),'可格擋','穿越三個身位，無敵 0.25 秒。按跳後 0.14 秒內按反方向，改為面朝原方向後撤。分身持續 2 秒，受擊爆裂造成 12 傷害並凍結。'],
  [skillById[12],cmd(key(5),4),'末段防崩','蓄力 0.6 秒後吸引周圍敵人 1.5 秒，格擋仍會被拉近。每 0.3 秒命中一次，未擋住的每段都會刷新凍結。末段每擊中一名未格擋敵人回復 5 MP，上限 20 MP。施法時無法移動，重擊可中斷。'])
  $('#moves').innerHTML='<h3>專屬動作</h3>'+specials.map(row).join('')+(player.isFreezel?'<p>凍結持續 1.75 秒。凝霜俱寂可刷新凍結，其他攻擊會破冰。</p>':'')+'<details><summary>基礎操作</summary>'+base.map(row).join('')+'</details>'
