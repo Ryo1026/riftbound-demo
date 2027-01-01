@@ -1,4 +1,23 @@
 <!doctype html><html lang=zh-Hant><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>斷界 Riftbound · 黃昏市集</title>
+<link rel="preload" as="image" href="runners.webp" fetchpriority="high">
+<style>
+#loading{
+ position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;
+ gap:.65em;background:radial-gradient(ellipse at center,#241c2a,#100e19 58%,#090810);
+ color:#ffe2ac;font:700 clamp(20px,4.5vmin,38px) system-ui;letter-spacing:.035em;
+ opacity:0;visibility:hidden;transition:opacity 160ms,visibility 0s 160ms;pointer-events:none
+}
+#loading.active{opacity:1;visibility:visible;transition-delay:200ms;pointer-events:auto}
+#loading .runner{
+ position:relative;width:3.5em;height:3.5em;background:url(runners.webp) 0 var(--row,0%) /200% 300% no-repeat;
+ animation:stride .222s steps(1) infinite
+}
+#loading .runner:after{content:"";position:absolute;inset:92% 7% 0;background:radial-gradient(ellipse,#000b,transparent 70%);z-index:-1}
+#loading .dots{display:inline-block;vertical-align:bottom;overflow:hidden;animation:ellipsis 1.2s steps(4,end) infinite}
+@keyframes stride{50%{background-position-x:100%}}
+@keyframes ellipsis{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 -33% 0 0)}}
+@media(prefers-reduced-motion:reduce){#loading .runner,#loading .dots{animation:none}#loading{transition-duration:0s}}
+</style>
 <link rel="preload" as="image" href="back-hit-039.png">
 <style>
 *{box-sizing:border-box}body{margin:0;background:#100e19;color:#fff2dc;font: bold 14px system-ui;display:grid;place-content:center;height:100dvh;overflow:hidden}main{width:min(100vw,calc((100dvh - 112px)*16/9));background:#161321;box-shadow:0 0 80px #000}header,footer,nav,button,span{display:flex;align-items:center;gap:10px}header,footer{height:56px;padding:0 2%;justify-content:space-between}strong{font:italic 900 26px serif;letter-spacing:2px}small{letter-spacing:4px;color:#ffc979;font: bold 12px monospace;letter-spacing:3px}i{font:12px monospace;color:#ac9cad}button{background:none;color:inherit;border:1px solid transparent;font:inherit;cursor:pointer;padding:7px;border-radius:5px}button:hover,button.on{color:#ffc365;background:#342933;border-color:#885833}svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:2;stroke-linejoin:round}canvas{display:block;width:100%;background:center/cover url(stage.png);outline:1px solid #705061}footer{color:#cfbfd1;font-size:13px;justify-content:center;gap:2vw}kbd{display:inline-block;padding:4px 7px;color:#ffe4ad;background:#302939;border:1px solid #635264;border-bottom-width:3px;border-radius:5px}dialog{background:#1d1929;color:#ffedce;border:1px solid #ba854b;padding:24px;width:min(380px,92vw)}dialog::backdrop{background:#090618ae}dialog button{border-color:#635264;justify-content:center}section{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:16px 0}h2{margin:0}nav{gap:4px} @media(max-width:850px),(max-height:520px){main{width:min(100vw,calc((100dvh - 80px)*16/9))}header,footer{height:40px;font-size:11px}small,i,nav b{display:none}footer,span{gap:4px}kbd{padding:2px}strong{font-size:17px}footer{flex-wrap:wrap}}
@@ -7,7 +26,7 @@
 #chapter{padding:28px;border-radius:12px;background:linear-gradient(135deg,#302235,#171421);box-shadow:0 22px 90px #0009}
 #chapter small{color:#ffb569;letter-spacing:2px}#chapter button{padding:12px;border-radius:6px}#chapter #resume{background:#ffb55f;color:#2a1620}#chapter::backdrop{backdrop-filter:blur(8px)}
 </style>
-<link rel="stylesheet" href="home.css"><main hidden><header><span><strong>斷界</strong><small>RIFTBOUND</small><i>v0.6.3</i></span><nav>
+<link rel="stylesheet" href="home.css"><main hidden><header><span><strong>斷界</strong><small>RIFTBOUND</small><i>v0.6.4</i></span><nav>
 <button id=homeBtn>主畫面</button><button id=story>第一章</button><button id=duel>挑戰敵人</button><button id=swap>換角</button><button id=gallery>動作圖鑑</button><button id=book>招式表</button>
 <button id=reset title="重置"><svg viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 1 7M3 3v7h7"/></svg></button>
 <button id=settings title="按鍵設定"><svg viewBox="0 0 24 24"><rect x="1" y="5" width="22" height="14" rx="2"/><path d="M5 9h2m2 0h2m2 0h2m2 0h2M5 12h2m2 0h2m2 0h2m2 0h2M7 16h10"/></svg></button>
@@ -31,7 +50,7 @@
 <button id="sand">砂海殘照</button><button disabled>對決模式</button>
 <button id="practice">練習模式</button>
 <button id="controls">按鍵設定</button>
-</nav><div id="edition">V0.6.3</div></div>
+</nav><div id="edition">V0.6.4</div></div>
 <link rel="stylesheet" href="pick.css?v=0509">
 <div id="pick" hidden aria-label="角色選擇">
 <div class="folio ember" aria-hidden="true"><img class="portrait" src="ember-wide.png" alt=""><div class="signature"></div></div>
@@ -47,4 +66,4 @@
 </div>
 <div id="lineup"><div id="roster"><button id="emberSlot" aria-label="燼 EMBER" aria-pressed="true"><canvas id="faceIcon" width="225" height="200"></canvas><b>1P</b></button><button id="monkSlot" aria-label="凜 FREEZEL" aria-pressed="false"><canvas id="monkIcon" width="225" height="200"></canvas><b>1P</b></button><button id="raiSlot" aria-label="霆 RAIKA" aria-pressed="false"><canvas id="raiIcon" width="225" height="200"></canvas><b>1P</b></button><button disabled aria-label="尚未開放"></button><button disabled aria-label="尚未開放"></button><button disabled aria-label="尚未開放"></button><button disabled aria-label="尚未開放"></button><button disabled aria-label="尚未開放"></button><button disabled aria-label="尚未開放"></button></div>
 <button id="confirmPick">確認選角 <span>➜</span></button></div></div></div>
-<dialog id="sheets"><button id="dismiss">關閉</button><h2>燼 · EMBER</h2><div id="posesGrid"></div><h2>弓手山賊</h2><div id="archerGrid"></div><h2>毒蠍刺客</h2><div id="scorpionGrid"></div><h2>沙盾衛士</h2><div id="sentinelGrid"></div><h2>冰凍受擊</h2><div id="iceGrid"></div><h2>麻痺與雷殛</h2><div id="electricGrid"></div><h2>石化與睡眠</h2><div id="stateGrid"></div></dialog><script type="module" src="./boot.js"></script></html>
+<dialog id="sheets"><button id="dismiss">關閉</button><h2>燼 · EMBER</h2><div id="posesGrid"></div><h2>弓手山賊</h2><div id="archerGrid"></div><h2>毒蠍刺客</h2><div id="scorpionGrid"></div><h2>沙盾衛士</h2><div id="sentinelGrid"></div><h2>冰凍受擊</h2><div id="iceGrid"></div><h2>麻痺與雷殛</h2><div id="electricGrid"></div><h2>石化與睡眠</h2><div id="stateGrid"></div></dialog><div id="loading" role="status"><div class="runner" aria-hidden="true"></div><div>Loading<span class="dots">...</span></div></div><script type="module" src="./boot.js"></script></html>

@@ -2990,13 +2990,14 @@ function drawOverlay(){
  if(battle.paused&&!battle.round){rect(0,0,1280,720,'#110c21a1');label(player.hp?'暫停  ·  ESC 繼續':'倒下了  ·  按重置再試',640,360,36)}
 }
 function drawLoading(){
-  c.clearRect(0,0,1280,720)
-  label(retries?'正在重新載入角色動作…':'載入角色動作中…',640,360,24,'#ffdf96')
+ loadingScreen?.waitFor?.("actions",player.hero)
 }
 
+const loadingScreen=$("#loading")
 function frame(now){
  const elapsed=now-prev
  prev=now
+ if(homeOpen||rearArt.naturalWidth)loadingScreen?.finish?.("actions")
  if(!homeOpen){
   if(rearArt.naturalWidth){
    const dt=Math.max(0,Math.min(.04,elapsed/1000))
@@ -3966,14 +3967,17 @@ let launchCampaign
    try{
     await fade(0,1)
     if(battle.sandRun){
+     loadingScreen?.waitFor?.("chapter",player.hero)
      try{await prepareSandSprites()}
      catch(error){
+      loadingScreen?.finish?.("chapter")
       console.error(error)
       veil.style.opacity=0
       alert('沙漠敵人圖像未載入完成，請再按一次確認選角。')
       return
      }
     }
+    loadingScreen?.finish?.("chapter")
     screen(false);battle.campaignRun=true;campaignStage.start();draw()
     await fade(1,0)
    }finally{veil.hidden=true;transitioning=false;prev=performance.now()}
