@@ -15,7 +15,7 @@ function fighterDefaults(maxHP){
   // Status and owned skill effects
   venom:0, poisonHits:0, iceTime:0, charge:{pulses:0,lock:0,clock:0,zapTime:0},
   rising:null, bursts:[], lotusAfter:null,
-  ward:0, insideWard:new Set(), shards:[], blooms:[],
+  ward:0, insideWard:new Set(), blooms:[],
   mirror:null, mirrorBurst:null, melt:null
  }
 }
@@ -36,7 +36,7 @@ export function resetFighterState(player){
 
 function roundDefaults({bowChallenge, sentinelChallenge, scorpChallenge}){
  return {
-  targetX:785, targetY:562, shake:0,
+  columns:[],chips:[],targetX:785, targetY:562, shake:0,
   enemy:{
    archer:bowChallenge, sentinel:sentinelChallenge, scorpion:scorpChallenge,
    hp:sentinelChallenge?135:scorpChallenge?75:160, face:-1, wind:0, wait:.65,

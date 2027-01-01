@@ -198,8 +198,10 @@ function showSprites(){
 
 function freezeFoe(target){
  if(!target.hp||target.down||target.protect)return
+ if(target.nefra)stopQueen(target)
  target.iceTime=ICE_DURATION
- target.leap=target.broken=target.height=target.vy=target.flyX=target.blockTime=0
+ target.vy=Math.min(target.vy||0,0)
+ target.recoil=target.leap=target.broken=target.flyX=target.blockTime=0
  target.quake=false
  target.wind=target.swing=target.guard=target.charge=0
  target.afterSwing=target.heavy=target.walk=false
@@ -244,6 +246,7 @@ function releaseLotus(b){
  if(battle.debug)traceZone(6,'冰蓮破',center,player.y,110,49,'<152','oval')
  clearProjectiles((d,l,h)=>h<152&&Math.hypot((d-113)/110,l/49)<=1)
  player.blooms.push({x:center,y:player.y,dir:player.facing,time:0})
+ smashArea((d,l)=>Math.hypot((d-113)/110,l/49)<=1)
  let shattered=false
  eachFoe(()=>{
   if(!battle.enemy.hp||battle.enemy.protect||battle.enemy.down||battle.round||battle.enemy.height>=152||Math.hypot((battle.targetX-center)/110,(battle.targetY-player.y)/49)>1)return
@@ -284,6 +287,7 @@ function iceStrike(amount,pierce,dir=Math.sign(battle.targetX-player.x)||player.
 }
 function storm(){
  if(battle.debug)traceZone(4,'霜輪結界',player.x,player.y,146,58,'<150','oval')
+ smashArea((d,l)=>Math.hypot(d/146,l/58)<=1)
  player.ward=3;player.insideWard.clear()
  eachFoe(()=>{
   if(inWard())player.insideWard.add(battle.enemy)
@@ -298,7 +302,6 @@ function frostTick(dt){
  }
  if(player.mirrorBurst&&(player.mirrorBurst.life-=dt)<=0)player.mirrorBurst=null
  player.blooms=player.blooms.filter(b=>(b.time+=dt)<.48)
- player.shards=player.shards.filter(s=>(s.life-=dt)>0)
  if(!player.ward)return
  player.ward=dec(player.ward,dt)
  if(!player.ward)return
@@ -357,6 +360,7 @@ function chargeTick(target,dt,roll=Math.random){
    player.cast=null;clearInput();stopMotion()
    player.run=player.atk=player.queued=player.last=0;player.guard=player.rush=player.moving=false
   }else{
+   if(target.nefra)stopQueen(target)
    target.wind=target.swing=target.charge=target.guard=0
    target.walk=target.heavy=target.afterSwing=target.quake=false
   }
@@ -500,6 +504,7 @@ function returnTick(b){
  while(b.cuts<2&&b.time+1e-9>=cutTimes[b.cuts]){
   if(battle.debug)traceZone(9,'閃雙返 '+(b.cuts+1),(b.origin+player.x)/2,player.y,Math.abs(b.origin-player.x)/2+44,90,'≤135')
   b.cuts++
+  destroyColumns(p=>p.x>=Math.min(b.origin,player.x)-44&&p.x<=Math.max(b.origin,player.x)+44&&Math.abs(p.y-player.y)<=90)
   eachFoe(()=>{
    if(battle.targetX<Math.min(b.origin,player.x)-44||battle.targetX>Math.max(b.origin,player.x)+44||Math.abs(battle.targetY-player.y)>90||battle.enemy.height>135||battle.enemy.down)return
    const before=battle.enemy.hp
@@ -526,10 +531,11 @@ function incomingShot(s,dt){
  if(!playerInvulnerable()&&!player.down&&player.z<96&&Math.abs(player.y-s.y)<34&&
     (player.x-prev)*s.dir>=-34&&(player.x-s.x)*s.dir<=34){
   if(defend(null,'block',s.dir))return false
-  if(stormArmor(s.ice?12:21))return false
+  if(breakControl(s.ice?12:21))return false
+  if(!s.ice&&stormArmor(21))return false
   player.cast=null;clearInput();stopMotion();player.atk=player.queued=player.run=0;player.guard=player.rush=false
   player.hp=Math.max(0,player.hp-(s.ice?12:21));player.stun=.2
-  if(s.ice){player.iceTime=ICE_DURATION;player.held=[]}
+  if(s.ice)controlPlayer(false)
   if(!player.hp)battle.round='落敗'
   return false
  }
@@ -583,6 +589,7 @@ function silenceTick(b,dt){
  b.nextHit=due
  if(battle.debug&&first<due)traceZone(12,'凝霜俱寂 '+due,player.x,player.y,340,silenceRadiusY,'<152','oval')
  if(!pull&&first>=due)return
+ if(first<=skillById[12].hits&&due>skillById[12].hits)smashArea((d,l)=>Math.hypot(d/340,l/silenceRadiusY)<=1)
  eachFoe(()=>{
   if(battle.round||!battle.enemy.hp||battle.enemy.protect||battle.enemy.down||battle.enemy.height>=152)return
   const dx=battle.targetX-player.x,dy=battle.targetY-player.y
@@ -632,6 +639,7 @@ function risingMoon(b){
  b.hit=true;player.velocityZ=655;player.airSpeed=player.facing*125
  const sector=(d,l,h)=>d>=0&&Math.hypot(d,l)<=moonRange.radius&&l<=d*Math.tan(moonRange.half)+1e-8&&h<150
  if(battle.debug)traceZone(13,'昇月',player.x,player.y,moonRange.radius,moonRange.radius*Math.sin(moonRange.half),'<150','sector','hit',player.facing)
+ smashArea(sector)
  clearProjectiles(sector)
  eachFoe(()=>{
   if(battle.enemy.hp&&!battle.enemy.down&&!battle.enemy.protect&&sector((battle.targetX-player.x)*player.facing,Math.abs(battle.targetY-player.y),battle.enemy.height))
@@ -666,6 +674,7 @@ function sunset(b){
  b.landed=true;b.impact=b.time;b.duration=b.time+.23
  const wave=(d,l,h)=>Math.hypot((d-waveRange.offset)/waveRange.rx,l/waveRange.ry)<=1&&h<=110
  if(battle.debug)traceZone('wave','落霞震波',player.x+player.facing*waveRange.offset,player.y,waveRange.rx,waveRange.ry,'≤110','oval')
+ smashArea(wave)
  clearProjectiles(wave)
  eachFoe(()=>{
   if(!battle.enemy.hp||battle.enemy.down||battle.enemy.protect||!wave((battle.targetX-player.x)*player.facing,battle.targetY-player.y,battle.enemy.height))return
@@ -875,7 +884,8 @@ const body={half:26,height:121,depth:15},post={half:20,height:124,depth:14}
 const shieldBody={half:37,height:152,depth:19}
 // Standing torso and boots only. Hammer reach is handled by lionZone.
 const lionBody={half:50,height:162,depth:23}
-function foeBox(e){return e?.boss?lionBody:e?.sentinel?shieldBody:post}
+const queenBody={half:36,height:162,depth:18}
+function foeBox(e){return e?.nefra?queenBody:e?.boss?lionBody:e?.sentinel?shieldBody:post}
 const punch={reach:115,depth:27,bottom:52}
 const uppercut={reach:74,depth:19,bottom:52}
 const impactArt=new Image()
@@ -957,7 +967,7 @@ function retry(){
  if(battle.round==='落敗'&&battle.revives){
   const saved=battle.foes;battle.revives--;reset();battle.foes=saved;battle.enemy=battle.foes.find(e=>e.hp)||battle.foes[0]
   player.x=battle.wave===3?310:600;player.mp=100;player.protection=1.6;battle.attackDelay=1.2
-  for(const e of battle.foes){e.wind=e.swing=0;e.wait=.75}
+  for(const e of battle.foes){if(e.nefra)stopQueen(e);e.wind=e.swing=0;e.wait=.75}
   message('復活 · 短暫無敵');return
  }
  battle.revives=2;beginWave(checkpoint())
@@ -989,6 +999,9 @@ function chapterAI(dt){
   }
   focusFoe(a,()=>{
    bot(dt)
+   if(battle.columns.length){
+    ;[battle.targetX,battle.targetY]=resolveColumn(battle.targetX,battle.targetY,a.x,a.y,foeBox(a))
+   }
    const box=foeBox(a),gap=body.half+box.half
    if(!phasing()&&!returnIntangible()&&!thunderMoving()&&!player.slide&&!player.down&&!a.down&&player.z<48&&a.height<48&&Math.abs(player.y-battle.targetY)<body.depth+box.depth&&Math.abs(player.x-battle.targetX)<gap)player.x=battle.targetX+Math.sign(player.x-battle.targetX||1)*gap
   })
@@ -1207,6 +1220,7 @@ function barrageTick(b,dt){
  while(b.punch<punches.length&&b.time+1e-9>=punches[b.punch]){
   const last=++b.punch===punches.length,reach=last?123:104
   if(battle.debug)traceZone(11,'炎獄連打 '+b.punch,player.x+player.facing*reach/2,player.y,reach/2,39,'<105')
+  if(last)smashArea((d,l)=>d>=0&&d<=reach+40&&l<63)
   clearProjectiles((d,l,h)=>d>=0&&d<=reach&&l<39&&h<120)
   let nearest=Infinity,target=null
   eachFoe(()=>{
@@ -1217,6 +1231,7 @@ function barrageTick(b,dt){
   })
   if(target)eachFoe(()=>{
    if(battle.enemy!==target)return
+   if(covered(player.x,player.y,battle.targetX,battle.targetY))return
    if(last)land(skillById[11].finisher,145,420,player.facing,0,true,'break',210)
    else{
     land(skillById[11].damage,10,0,player.facing,0,false,'block')
@@ -1272,6 +1287,7 @@ function chaseTick(b,dt){
   if(battle.debug&&b.time>=chaseHit)traceZone('chase','追尾',player.x+player.facing*63.5,player.y,63.5,42,Math.round(player.z)+'±100')
   if(b.time>=chaseHit)clearProjectiles((d,l,h)=>d>=0&&d<=127&&l<42&&Math.abs(player.z-h)<100)
   if(b.time>=chaseHit&&(battle.targetX-player.x)*player.facing>=0&&(battle.targetX-player.x)*player.facing<=127&&Math.abs(player.y-battle.targetY)<42&&Math.abs(player.z-battle.enemy.height)<100){
+   smashArea((d,l)=>d>=0&&d<=167&&l<66)
    b.hit=true
    land(chaseSkill.damage,38,295,player.facing,0,true,'break',170)
   }
@@ -1296,6 +1312,7 @@ function risingTick(b,dt){
  if(b.chase)return chaseTick(b,dt)
  if(b.hit||b.time<=.06||b.time>=.27)return
  if(battle.debug)traceZone(1,'昇龍焰',player.x+player.facing*57.5,player.y,57.5,41,'不限')
+ smashArea((d,l)=>d>=0&&d<155&&l<65)
  clearProjectiles((d,l)=>d>=0&&d<115&&l<41)
  eachFoe(()=>{
  let dist=(battle.targetX-player.x)*player.facing,lane=Math.abs(player.y-battle.targetY)
@@ -1325,6 +1342,7 @@ function lotusTick(b){
  b.hit=true
  if(battle.debug)traceZone(3,'紅蓮爆破',player.x,player.y,lotus.rx,lotus.ry,'不限','oval')
  player.lotusAfter={x:player.x,y:player.y,start:battle.time}
+ smashArea((d,l)=>Math.hypot(d/lotus.rx,l/lotus.ry)<=1)
  clearProjectiles((d,l)=>Math.hypot(d/lotus.rx,l/lotus.ry)<=1)
  eachFoe(()=>{
  let dist=(battle.targetX-player.x)*player.facing,lane=Math.abs(player.y-battle.targetY)
@@ -1389,10 +1407,108 @@ function advanceInput(dt){
 }
 const FADE_TIME=.85
 
+// Slab intersection in the X/depth plane, normalized to a single update.
+function columnTime(p,x,y,dx,dy,w=0,d=0){
+ let lo=0,hi=1
+ for(const [a,v,r] of [[x-p.x,dx,40+w],[y-p.y,dy,24+d]]){
+  if(!v){if(Math.abs(a)>r)return Infinity;continue}
+  const t=(-r-a)/v,u=(r-a)/v
+  lo=Math.max(lo,Math.min(t,u));hi=Math.min(hi,Math.max(t,u))
+ }
+ return lo<=hi?lo:Infinity
+}
+function covered(x,y,x2,y2){
+ return battle.columns.some(p=>columnTime(p,x,y,x2-x,y2-y)<Infinity)
+}
+function destroyColumns(test){
+ battle.columns=battle.columns.filter(p=>{
+  if(!test(p))return true
+  scatter('sandstone',p.x,p.y);return false
+ })
+}
+function smashArea(test){
+ destroyColumns(p=>test((p.x-player.x)*player.facing,Math.abs(p.y-player.y),0))
+}
+function resolveColumn(x,y,oldX,oldY,box){
+ const w=40+box.half,d=24+box.depth
+ const clear=(a,b)=>battle.columns.every(p=>Math.abs(a-p.x)>=w||Math.abs(b-p.y)>=d)
+ x=clamp(x,66,1214);y=clamp(y,464,680)
+ if(clear(x,y))return [x,y]
+ const options=[]
+ for(const p of battle.columns){
+  for(const sign of [-1,1])options.push([p.x+w*sign,y],[x,p.y+d*sign])
+ }
+ const dist=([a,b])=>Math.hypot(a-x,b-y)
+ return options.filter(([a,b])=>a>=66&&a<=1214&&b>=464&&b<=680&&clear(a,b))
+  .sort((a,b)=>dist(a)-dist(b))[0]||[oldX,oldY]
+}
+function placeColumn(x,y){
+ if(battle.columns.length>=3||battle.columns.some(p=>Math.abs(p.x-x)<170&&Math.abs(p.y-y)<128))return
+ // Keep a continuous lane along one edge. Do not spawn outside the telegraph.
+ if(y<490||y>654)return
+ const lane=side=>[...battle.columns,{y}].every(p=>Math.abs(p.y-side)>56)
+ if(!lane(464)&&!lane(680))return
+ battle.columns.push({x,y})
+}
+function shotWall(s,dt){
+ let time=Infinity
+ for(const p of battle.columns){
+  const t=columnTime(p,s.x,s.y,speedX(s)*dt,speedY(s)*dt,10,6)*dt
+  if(t<time&&(!s.arrow||arrowHeight(s.age+t)<=180))time=t
+ }
+ return time
+}
+
+function stopQueen(e){
+ e.action=null;e.second=false;e.elapsed=0;e.wait=.38
+}
+function controlled(){return player.iceTime>0||player.charge.petrified>0}
+function cancelAction(){
+ clearInput();stopMotion()
+ Object.assign(player,{cast:null,held:[],atk:0,queued:0,run:0,step:0,life:0,combo:0,damage:0,
+  blockTime:0,guard:false,rush:false,moving:false,air:0,stun:0,broken:0,falling:false})
+}
+function controlPlayer(stone){
+ if(!player.hp||player.down||playerInvulnerable()||controlled())return
+ cancelAction()
+ player.venom=player.poisonHits=0
+ player.velocityZ=Math.min(0,player.velocityZ)
+ if(stone){
+  player.hp-=Math.floor(player.hp/2)
+  player.charge.petrified=2
+ }else player.iceTime=ICE_DURATION
+}
+function controlTick(dt){
+ if(!controlled())return
+ const stone=player.charge.petrified
+ player.iceTime=dec(player.iceTime,dt)
+ player.charge.petrified=dec(player.charge.petrified||0,dt)
+ if(!controlled())scatter(stone?"stone":"ice",player.x,player.y-player.z,true)
+}
+// A single hit owns the break. Apply protection before processing the next shot.
+function breakControl(amount,toxic=false){
+ if(!controlled())return false
+ const stone=!!player.charge.petrified
+ scatter(stone?"stone":"ice",player.x,player.y-player.z,false,-player.facing)
+ player.iceTime=player.charge.petrified=0
+ player.hp=Math.max(0,player.hp-(stone?Math.ceil(amount/2):amount))
+ player.falling=player.z>0
+ player.down=player.falling?0:.66
+ player.protection=.88
+ if(!player.hp)battle.round='落敗'
+ else if(toxic){player.venom=16;player.poisonHits=0}
+ return true
+}
+function throwFrozen(e,dt){
+ e.height=Math.max(0,e.height+e.vy*dt-750*dt*dt)
+ e.vy=e.height?e.vy-1500*dt:0
+}
+
 function playerInvulnerable(){
  return player.protection>0||phasing()||returnIntangible()
 }
 function defeat(){
+ if(battle.enemy.nefra){destroyColumns(()=>true);stopQueen(battle.enemy)}
  if(!battle.enemy.boss){
   battle.enemy.fade=FADE_TIME
   battle.enemy.guard=battle.enemy.broken=battle.enemy.burn=battle.enemy.flash=battle.enemy.wind=battle.enemy.swing=battle.enemy.down=0
@@ -1420,6 +1536,7 @@ function status(dt){
  if(battle.enemy.broken)battle.targetX=clamp(battle.targetX+breakSlide(battle.enemy.broken,dt,battle.enemy.breakDir),70,1210)
  chargeTick(battle.enemy,dt)
  battle.enemy.silenceFlash=dec(battle.enemy.silenceFlash||0,dt)
+ if(battle.enemy.iceTime&&battle.enemy.iceTime<=dt+1e-9)scatter("ice",battle.targetX,battle.targetY-battle.enemy.height,true)
  battle.enemy.iceTime=dec(battle.enemy.iceTime||0,dt)
  battle.enemy.blockTime=dec(battle.enemy.blockTime||0,dt)
  battle.enemy.broken=dec(battle.enemy.broken,dt);battle.enemy.guard=dec(battle.enemy.guard,dt)
@@ -1439,7 +1556,7 @@ function status(dt){
 function breakSlide(left,dt,dir){
  return slowMove(Math.max(0,left-BREAK_TIME+.16),dt,.16,600*(dir||0))
 }
-function guardFaces(dir){return battle.enemy.guard&&(!battle.enemy.sentinel||battle.enemy.face!==dir)}
+function guardFaces(dir){return battle.enemy.guard&&((!battle.enemy.sentinel&&!battle.enemy.nefra)||battle.enemy.face!==dir)}
 function defend(target,rule,dir=player.facing){
  const botSide=target===battle.enemy
  if(rule==='pierce'||!(botSide?guardFaces(dir):player.guard))return false
@@ -1454,23 +1571,26 @@ function defend(target,rule,dir=player.facing){
    player.cast=null;player.held=[];clearInput()
   }
   if(!botSide)battle.noteTime=0
- }else message(botSide?'盜賊格擋':'防禦成功')
+ }else message(botSide?(battle.enemy.nefra?'蛇后格擋':'盜賊格擋'):'防禦成功')
  return true
 }
 function land(amount,push,lift=0,dir=player.facing,refund=6,fire=false,rule='block',flight=0,launchIce=false){
  if(battle.enemy.protect||battle.round||!battle.enemy.hp)return
  const interrupt=battle.enemy.boss&&battle.enemy.quake&&battle.enemy.wind&&rule==='break'
  if(interrupt){battle.enemy.wind=0;battle.enemy.quake=battle.enemy.heavy=false;battle.enemy.pressure=0;battle.enemy.interrupt=.55}
- if(battle.enemy.boss&&!(launchIce&&battle.enemy.iceTime)){push=push?Math.max(8,push*.38):0;lift=0}
+ if(battle.enemy.nefra){
+  push*=.5
+  if(player.atk&&!player.rush&&!player.cast){lift=0;flight=0;rule=rule==='repel'?'block':rule}
+ }else if(battle.enemy.boss&&!(launchIce&&battle.enemy.iceTime)){push=push?Math.max(8,push*.38):0;lift=0}
  else if(battle.duel&&push)push=Math.max(12,push)
  if(fire){ignite(battle.duel&&guardFaces(dir)&&rule==='block');player.bursts.push({x:battle.targetX,y:battle.targetY-70-battle.enemy.height,life:.24})}
  if(battle.duel&&defend(battle.enemy,rule,dir)){player.life=.86;return}
  battle.enemy.leap=0
  const shatter=!!battle.enemy.iceTime
  if(shatter){
-  player.shards.push({x:battle.targetX,y:battle.targetY-82,life:.32})
-  battle.enemy.iceTime=battle.enemy.height=battle.enemy.vy=battle.enemy.flyX=battle.enemy.pressure=0
-  if(!launchIce){battle.enemy.down=.66;battle.enemy.protect=.88;lift=flight=push=0}
+  scatter("ice",battle.targetX,battle.targetY-battle.enemy.height,false,dir)
+  battle.enemy.iceTime=battle.enemy.vy=battle.enemy.flyX=battle.enemy.pressure=0
+  if(!launchIce){battle.enemy.down=battle.enemy.height?0:.66;battle.enemy.protect=.88;lift=flight=push=0}
  }
  battle.enemy.rearFace=battle.duel&&dir===battle.enemy.face?battle.enemy.face:0
  player.combo++;player.life=.86;player.damage+=amount;battle.shake=.23;battle.freeze=.05;if(!freeMP()&&player.cast?.n!==2)player.mp=Math.min(100,player.mp+refund)
@@ -1484,9 +1604,16 @@ function land(amount,push,lift=0,dir=player.facing,refund=6,fire=false,rule='blo
   else battle.targetX=clamp(battle.targetX+dir*push,70,1210)
  }
  if(battle.duel){
+  if(battle.enemy.nefra){
+   battle.enemy.pressure++
+   if(battle.enemy.action==='gaze'&&!lift&&rule==='block'&&battle.enemy.hp>amount){
+    battle.enemy.hp-=amount;battle.shake=0;return
+   }
+   stopQueen(battle.enemy)
+  }
   if(battle.enemy.boss&&battle.enemy.wind&&!lift){battle.enemy.hp=Math.max(0,battle.enemy.hp-amount);battle.shake=0;return}
   battle.enemy.guard=battle.enemy.charge=0;battle.enemy.afterSwing=battle.enemy.heavy=false;battle.enemy.hp=Math.max(0,battle.enemy.hp-amount);battle.enemy.wind=battle.enemy.swing=0;battle.enemy.wait=.38;battle.enemy.walk=false
-  if(!shatter&&battle.enemy.boss&&battle.enemy.hp&&++battle.enemy.pressure>=3){battle.enemy.pressure=0;battle.enemy.wind=.94;battle.enemy.heavy=battle.enemy.quake=true;battle.enemy.face=Math.sign(player.x-battle.targetX)||1;battle.shake=0}
+  if(!shatter&&!battle.enemy.nefra&&battle.enemy.boss&&battle.enemy.hp&&++battle.enemy.pressure>=3){battle.enemy.pressure=0;battle.enemy.wind=.94;battle.enemy.heavy=battle.enemy.quake=true;battle.enemy.face=Math.sign(player.x-battle.targetX)||1;battle.shake=0}
   if(lift){battle.enemy.vy=lift;battle.enemy.collided=false}
   if(!battle.enemy.hp)defeat()
  }
@@ -1502,8 +1629,11 @@ function fireShot(s){
 
 function resolveClashes(dt){
  battle.clashes=battle.clashes.filter(p=>(p.age+=dt)<.28)
- if(battle.shots.length<2)return
  const events=[]
+ for(const a of battle.shots){
+  const time=shotWall(a,dt)
+  if(Number.isFinite(time))events.push({a,time})
+ }
  for(let i=0;i<battle.shots.length;i++)for(let j=i+1;j<battle.shots.length;j++){
   const a=battle.shots[i],b=battle.shots[j]
   if(a.arrow||b.arrow){if((a.arrow&&b.arrow)||a.hostile||b.hostile)continue}
@@ -1515,6 +1645,11 @@ function resolveClashes(dt){
  const spent=new Set()
  for(const {a,b,time} of events.sort((l,r)=>l.time-r.time)){
   if(spent.has(a)||spent.has(b))continue
+  if(!b){
+   spent.add(a)
+   battle.clashes.push({x:a.x+speedX(a)*time,y:a.y+speedY(a)*time-78,age:0})
+   continue
+  }
   const arrow=a.arrow?a:b.arrow?b:null
   if(arrow){
    const h=arrowHeight(arrow.age+time)
@@ -1542,6 +1677,7 @@ function magic(dt){
  battle.fragments=battle.fragments.filter(p=>(p.age+=dt)<.42)
  resolveClashes(dt)
  battle.shots=battle.shots.filter(s=>{
+  if(s.fang)return fangTick(s,dt)
   if(s.arrow)return flyArrow(s,dt)
   if(s.hostile)return incomingShot(s,dt)
   if(s.practice){s.x+=speedX(s)*dt;return s.x>0&&s.x<1280}
@@ -1553,10 +1689,190 @@ function magic(dt){
  })
 }
 
+const queenArt=new Image()
+queenArt.src='nefra.webp'
+const tells={jab:.38,fang:.55,gaze:1.2,pillar:.85,sand:.15}
+function queenStart(e,move){
+ e.action=move;e.elapsed=0;e.fired=0;e.walk=false
+ if(move==='pillar')e.site={x:clamp(player.x,108,1172),y:clamp(player.y,490,654)}
+ if(move==='sand'){e.sandX=battle.targetX;e.pressure=0;e.escapeCD=6}
+ if(move==='gaze')e.gazeCD=12
+}
+function queenHit(amount,dir,rule,toxic=false){
+ if(player.down||playerInvulnerable())return
+ if(breakControl(amount,toxic)||defend(null,rule,dir))return
+ if(!stormArmor(amount,rule==='break')){
+  cancelAction()
+  player.hp=Math.max(0,player.hp-amount)
+  player.stun=.2
+  if(rule==='break'){
+   player.falling=true;player.velocityZ=560;player.airSpeed=dir*165;player.air=.25
+  }else if(!toxic)player.x+=18*dir
+ }
+ if(!player.hp)battle.round='落敗'
+ else if(toxic){player.venom=16;player.poisonHits=0}
+}
+function fangTick(s,dt){
+ const old=s.x
+ s.x+=speedX(s)*dt
+ const crosses=(x,y)=>Math.abs(s.y-y)<34&&(x-old)*s.dir>=-32&&(x-s.x)*s.dir<=32
+ const m=player.mirror
+ if(m&&crosses(m.x,m.y)){m.hit=true;return false}
+ if(player.z<96&&!player.down&&!playerInvulnerable()&&crosses(player.x,player.y)){
+  queenHit(10,s.dir,'block',true);return false
+ }
+ return s.x>0&&s.x<1280
+}
+function queenRelease(e,move){
+ const x=battle.targetX,y=battle.targetY,dir=e.face
+ const dx=(player.x-x)*dir,dy=Math.abs(player.y-y)
+ if(move==='fang')battle.shots.push({x:x+dir*32,y,dir,slope:0,hostile:true,fang:true})
+ if(move==='jab'){
+  const reaches=(a,b)=>Math.abs(y-b)<=38&&(a-x)*dir>=0&&(a-x)*dir<=145&&!covered(x,y,a,b)
+  if(player.mirror&&reaches(player.mirror.x,player.mirror.y))player.mirror.hit=true
+  if(player.z<64&&reaches(player.x,player.y)&&!playerInvulnerable()&&!triggerReturn(x))queenHit(14,dir,'block')
+ }
+ if(move==='gaze'&&dx>=0&&dx<=520&&dy<=110&&player.facing===-dir&&!covered(x,y,player.x,player.y))controlPlayer(true)
+ if(move==='pillar'){
+  const p=e.site
+  if(Math.hypot((player.x-p.x)/75,(player.y-p.y)/42)<=1&&player.z<150)
+   queenHit(24,Math.sign(player.x-p.x)||dir,'break')
+  placeColumn(p.x,p.y)
+ }
+}
+function queenAction(e,dt){
+ const m=e.action
+ e.elapsed+=dt
+ if(m==='sand'){
+  const t=clamp((e.elapsed-.15)/.3,0,1)
+  battle.targetX=e.sandX-e.face*280*t
+  if(t>0&&t<1)e.protect=.05
+  if(e.elapsed<.9)return
+ }else{
+  const total=m==='fang'?(e.hp<=210?3:2):1
+  while(e.fired<total&&e.elapsed>=tells[m]+.22*e.fired){
+   queenRelease(e,m);e.fired++
+   if(m==='pillar'&&e.hp<=210&&!e.second&&battle.columns.length<3){
+    queenStart(e,m);e.second=true;return
+   }
+  }
+  if(e.elapsed<tells[m]+(total-1)*.22+.26)return
+ }
+ e.action=null;e.second=false;e.wait=.52
+}
+function queenAI(e,dt){
+ e.escapeCD=dec(e.escapeCD||0,dt);e.gazeCD=dec(e.gazeCD||0,dt)
+ if(e.action)return queenAction(e,dt)
+ if(e.wait||battle.attackDelay)return
+ const x=battle.targetX,y=battle.targetY,dx=player.x-x,dy=player.y-y,d=Math.abs(dx)
+ e.face=Math.sign(dx)||e.face
+ const retreat=x-280*e.face
+ if(e.pressure>=4&&!e.escapeCD&&retreat>=70&&retreat<=1210&&
+  !battle.columns.some(p=>columnTime(p,x,y,retreat-x,0,36,18)<Infinity))return queenStart(e,'sand')
+ if(covered(x,y,player.x,player.y)){
+  if(!e.detour)e.detour=battle.columns.every(p=>p.y>520)?464:680
+  if(y===e.detour)battle.targetX+=clamp(dx,-175*dt,175*dt)
+  else battle.targetY+=clamp(e.detour-y,-170*dt,170*dt)
+  e.walk=true;return
+ }
+ e.detour=0
+ if(d<146&&Math.abs(dy)<=38){
+  if(Math.random()<.22){e.guard=.45;e.wait=.15;return}
+  if(++e.pattern%3)return queenStart(e,'jab')
+ }
+ if(battle.columns.length<3&&e.pattern%3===0){e.pattern++;return queenStart(e,'pillar')}
+ if(d<=520&&Math.abs(dy)<=110&&!e.gazeCD&&!controlled())return queenStart(e,'gaze')
+ if(Math.abs(dy)>25){
+  const next=y+Math.sign(dy)*145*dt
+  const wall=battle.columns.find(p=>Math.abs(p.x-x)<76&&Math.abs(p.y-next)<42)
+  if(wall)battle.targetX+=Math.sign(player.x-wall.x||e.face)*175*dt
+  else battle.targetY=next
+  e.walk=true;return
+ }
+ if(d>555){
+  battle.targetX+=e.face*185*dt;e.walk=e.running=true;return
+ }
+ e.pattern++;e.running=false;queenStart(e,'fang')
+}
+
+// Source cell, horizontal anchor, ground line and displayed cell size.
+const queenAnchors=[
+ [226,462,186],[240,460,194],[220,460,195],[240,457,194],[210,460,194],[235,460,190],
+ ...Array(6).fill([238,476,180]),...Array(6).fill([245,465,192]),
+ ...Array(6).fill([235,465,190]),[240,457,196],[230,457,195],[250,450,196],
+ [256,392,210],[256,391,210],[237,414,200],...Array(6).fill([236,459,192]),
+ [238,462,194],[211,458,197],[243,464,190],[239,466,190],[225,457,191],
+ [271,480,230],[220,450,201],[242,454,211],[209,441,212]
+]
+function queenPose(e){
+ if(!e.hp)return 27
+ if(e.iceTime)return e.iceTime>ICE_STILL?30:31
+ if(e.down)return e.down<.21?29:e.rearFace?28:27
+ if(e.zapTime)return 32
+ if(e.lock)return 33
+ if(e.height)return 26
+ if(e.broken)return 2
+ if(battle.shake)return 24
+ if(e.guard)return 1
+ const t=e.elapsed
+ switch(e.action){
+  case 'jab':return t<.38?3:t<.54?4:5
+  case 'fang':return t<.55?36:37
+  case 'gaze':return t<.4?38:t<.97?39:40
+  case 'pillar':return t<.85?41:42
+  case 'sand':return t<.3?43:44
+ }
+ return e.walk?(e.running?12+Math.floor(battle.time*12)%6:6+Math.floor(battle.time*9)%4):0
+}
+function drawQueen(e){
+ if(!queenArt.naturalWidth)return
+ const i=queenPose(e),[a,b,w]=queenAnchors[i],t=e.elapsed
+ c.translate(0,-e.height);c.scale(e.face,1)
+ if(e.action==='sand'&&t<.6){
+  for(let n=0;n<52;n++)rect(Math.sin(n*7+t*9)*66,-(n*37+t*260)%152,5,5,n%2?'#eab65f':'#af713a')
+  c.globalAlpha*=Math.min(1,Math.abs(t-.30)/.15)
+ }
+ c.drawImage(queenArt,i%8*256,Math.floor(i/8)*256,256,256,-a*w/512,-b*w/512,w,w)
+ if(e.hp>0&&e.hp<=210&&i===0){
+  c.shadowBlur=8;c.shadowColor='#60ffba'
+  for(const [x,y] of [[18,-126],[40,-128],[24,-153]])rect(x,y,4,3,'#91ffcd')
+ }
+ if(i===40){
+  c.shadowBlur=16;c.shadowColor='#40ff98';rect(20,-119,9,4,'#adffdb')
+ }
+}
+function queenWarnings(){
+ const e=battle.foes.find(f=>f.nefra&&f.hp)
+ if(!e||!e.action)return
+ const m=e.action,t=e.elapsed
+ c.save()
+ if(m==='pillar'&&t<.85){
+  c.translate(e.site.x,e.site.y);c.strokeStyle='#ffdc79';c.lineWidth=3
+  for(const r of [1,t/.85]){
+   c.beginPath();c.ellipse(0,0,75*r,42*r,0,0,7);c.stroke()
+  }
+ }
+ if(m==='gaze'){
+  for(let x=0;x<520;x+=10)for(let y=-110;y<110;y+=10){
+   const a=e.x+x*e.face,b=e.y+y
+   if(!covered(e.x,e.y,a,b))rect(a-5,b,10,10,t<1.2?'#5bff9838':'#a5ffcc99')
+  }
+  label('石化凝視 · 背對或躲至柱後',e.x,e.y-192,16,'#aaffcf')
+ }
+ c.restore()
+}
+function drawColumn(p){
+ if(!queenArt.naturalWidth)return
+ c.save()
+ if(player.y<=p.y&&Math.abs(player.x-p.x)<80&&p.y-player.y<190)c.globalAlpha=.45
+ c.drawImage(queenArt,5*256+79,5*256+9,98,233,p.x-40,p.y-180,80,180)
+ c.restore()
+}
+
 function bot(dt){
  let e=battle.enemy
  if(e.scorpion)e.stepHold=dec(e.stepHold||0,dt)
- if(e.iceTime)return
+ if(e.iceTime){throwFrozen(e,dt);return}
  if(e.landing)e.landing=dec(e.landing,dt)
  e.jumpCD=dec(e.jumpCD||0,dt)
  let high=e.height
@@ -1576,6 +1892,7 @@ function bot(dt){
  if(high>0&&!e.height){e.down=.66;e.protect=.88;e.wait=.25}
  if(e.recoil||e.lock||battle.shake||e.height||battle.round||e.down||e.broken||e.guard)return
  e.wait=dec(e.wait,dt);e.swing=dec(e.swing,dt)
+ if(e.nefra)return queenAI(e,dt)
  let dx=player.x-battle.targetX,dy=player.y-battle.targetY
  if(!e.boss&&!e.jumpCD&&!e.wind&&!e.swing&&!e.charge&&battle.shots.some(s=>{
   const gap=(battle.targetX-s.x)*s.dir
@@ -1615,6 +1932,7 @@ function bot(dt){
    e.swing=e.scorpion&&e.move===1?.09:.19;e.wait=.94;e.afterSwing=true
    if(player.mirror&&attackReaches(e,player.mirror.x-battle.targetX,player.mirror.y-battle.targetY))player.mirror.hit=true
    if(!playerInvulnerable()&&player.z<64&&attackReaches(e,dx,dy)){
+    if(breakControl(damageValue,toxic))return
     if(stormArmor(damageValue,e.heavy||e.boss)){if(toxic&&player.hp){player.venom=16;player.poisonHits=0}return}
     if(triggerReturn(battle.targetX)){e.afterSwing=false;e.heavy=e.quake=false;return}
     if(defend(null,e.boss&&e.quake?'pierce':e.heavy?'break':'block',e.face)){if(!player.broken)player.x+=e.face*9}
@@ -1739,6 +2057,10 @@ function fx(id,X,Y,w,h,dir=1,alpha=1,angle=0,c=gameContext){
 function drawMagic(){
  drawClashes();drawFragments()
  for(let s of battle.shots){
+  if(s.fang){
+   for(let j=8;j>=0;j--)rect(s.x-s.dir*j*5-8,s.y-82+j,18-j,16-j*1.6,j>2?'#1ec778ac':'#8bff9f')
+   rect(s.x-3,s.y-78,7,8,'#faffb3');continue
+  }
   if(s.arrow){drawArrow(s);continue}
   if(s.ice){iceStar(c,s.x,s.y-78,s.dir,battle.time,s.slope);continue}
   for(let j=1;j<=3;j++)fx(0,s.x-s.dir*(38+j*24),s.y-80-s.slope*(38+j*24)*.277,106,60,s.dir,.26/j,s.slope*.27)
@@ -1925,7 +2247,7 @@ globalThis.onkeydown=e=>{
  if(e.code==='F9'&&!battle.duel){e.preventDefault();if(!battle.paused&&!player.iceTime&&!player.charge.lock)electrify();return}
  if(e.code==='F8'&&!battle.duel){e.preventDefault();if(!battle.paused){if(player.isRaika)practiceShot();else battle.counterReady=!battle.counterReady};return}
  if(e.code==='F7'){e.preventDefault();previewIce();return}
- if(battle.paused||player.charge.lock||player.iceTime||player.broken||i<0)return
+ if(battle.paused||player.charge.lock||controlled()||player.broken||i<0)return
  player.held[i]=true
  if(player.brake||startBrake(i))return
  if(!player.z&&!player.velocityZ&&!player.held[6]&&!player.prefix&&!player.cast&&(i==1||i==3)){if(player.last==i&&performance.now()-player.tap<285)player.run=i;player.last=i;player.tap=performance.now()}
@@ -1942,7 +2264,8 @@ function update(dt){
  if(battle.campaignRun)campaignStage.time(dt)
  poisonTick(dt);if(battle.round)return
  chargeTick(player.charge,dt)
- if(player.iceTime){player.iceTime=dec(player.iceTime,dt);return}
+ battle.chips=battle.chips.filter(f=>(f.age+=dt)<f.duration)
+ controlTick(dt)
  player.dashBrake=dec(player.dashBrake,dt)
  player.flipTime=dec(player.flipTime,dt);player.landingTime=dec(player.landingTime,dt)
  if(battle.debug){
@@ -1951,12 +2274,12 @@ function update(dt){
  }
  status(dt);frostTick(dt);if(battle.story)chapterTick(dt);if(battle.round)return;player.air=dec(player.air,dt);battle.noteTime=dec(battle.noteTime,dt)
  if(battle.freeze){actionById.get(player.cast?.n)?.hitStop?.(player.cast,dt);battle.freeze=dec(battle.freeze,dt);return}
- player.releaseTime=dec(player.releaseTime,dt);advanceInput(dt);battle.time+=dt;player.life=dec(player.life,dt);if(!player.life)player.combo=player.damage=0
+ player.releaseTime=dec(player.releaseTime,dt);if(!controlled())advanceInput(dt);battle.time+=dt;player.life=dec(player.life,dt);if(!player.life)player.combo=player.damage=0
  battle.shake=dec(battle.shake,dt);player.stun=dec(player.stun,dt);if(!freeMP()&&!actionById.get(player.cast?.n)?.blocksRegen)player.mp=Math.min(100,player.mp+dt*(player.hp<player.maxHP*.4?4:2))
  player.breath+=dt*5*(player.hp<player.maxHP*.4?1.5:1)
- player.guard=!player.charge.lock&&!player.brake&&!player.slide&&!player.dashAirAttack&&!player.broken&&!player.down&&!player.cast&&player.held[6]&&!player.z&&!player.stun&&!player.atk
+ player.guard=!controlled()&&!player.charge.lock&&!player.brake&&!player.slide&&!player.dashAirAttack&&!player.broken&&!player.down&&!player.cast&&player.held[6]&&!player.z&&!player.stun&&!player.atk
  let dx=(player.held[3]?1:0)-(player.held[1]?1:0),dy=(player.held[2]?1:0)-(player.held[0]?1:0)
- player.moving=!player.charge.lock&&!player.brake&&!player.slide&&!player.dashAirAttack&&!player.dashJump&&!player.airSpeed&&!player.velocityZ&&!player.broken&&!player.down&&!player.cast&&(dx||dy)&&!player.guard&&!player.atk&&!player.stun
+ player.moving=!controlled()&&!player.charge.lock&&!player.brake&&!player.slide&&!player.dashAirAttack&&!player.dashJump&&!player.airSpeed&&!player.velocityZ&&!player.broken&&!player.down&&!player.cast&&(dx||dy)&&!player.guard&&!player.atk&&!player.stun
  if(player.atk||player.cast||player.z||player.velocityZ||player.slide||player.stun||player.broken||player.down||player.brake||player.falling)player.dashBrake=0
  player.gait=player.moving&&!player.z?(player.gait+dt*(player.run?9:6))%2:0
  const beforeTravel=player.x
@@ -1978,8 +2301,10 @@ function update(dt){
  if(before>.20&&player.atk<=.20){
  if(!advance&&!player.z)player.x+=player.facing*16
  const hit=attackBox()
+ if(player.rush)destroyColumns(p=>(p.x-player.x)*player.facing>=0&&(p.x-player.x)*player.facing<hit.reach+40&&Math.abs(p.y-player.y)<hit.depth+24)
  const targets=battle.story?battle.foes.filter(e=>e.hp&&!e.protect&&!e.down).sort((a,b)=>(a.x-b.x)*player.facing||Math.abs(a.y-player.y)-Math.abs(b.y-player.y)):[battle.enemy]
- const strikeTarget=()=>{if((battle.targetX-player.x)*player.facing>=0&&(battle.targetX-player.x)*player.facing<hit.reach+foeBox(battle.enemy).half&&Math.abs(player.y-battle.targetY)<hit.depth+foeBox(battle.enemy).depth&&player.z+hit.bottom<foeBox(battle.enemy).height+battle.enemy.height&&player.z+hit.bottom+(hit.height||60)>battle.enemy.height){
+ const strikeTarget=()=>{if(covered(player.x,player.y,battle.targetX,battle.targetY))return false
+ if((battle.targetX-player.x)*player.facing>=0&&(battle.targetX-player.x)*player.facing<hit.reach+foeBox(battle.enemy).half&&Math.abs(player.y-battle.targetY)<hit.depth+foeBox(battle.enemy).depth&&player.z+hit.bottom<foeBox(battle.enemy).height+battle.enemy.height&&player.z+hit.bottom+(hit.height||60)>battle.enemy.height){
  if(player.rush)land(24,145,420,player.facing,6,false,'break',210)
  else{
   const end=player.step===basic.damage.length?basic.finish:null
@@ -1991,12 +2316,18 @@ function update(dt){
  }
  if(!player.atk){player.rush=false;if(player.queued)strike()}
  }
+ if(battle.columns.length&&!phasing()&&!thunderMoving()){
+  ;[player.x,player.y]=resolveColumn(player.x,player.y,player.x,player.y,body)
+ }
  if(battle.story)chapterAI(dt)
  else if(battle.duel&&battle.enemy.hp)bot(dt)
  if(player.mirror?.hit)burstMirror()
  const gap=body.half+foeBox(battle.enemy).half
  if(!phasing()&&!returnIntangible()&&!thunderMoving()&&!player.slide&&!battle.story&&(!battle.duel||battle.enemy.hp)&&Math.abs(player.y-battle.targetY)<body.depth+foeBox(battle.enemy).depth&&Math.abs(battle.targetX-player.x)<gap&&player.z<48&&battle.enemy.height<48)player.x=battle.targetX+Math.sign(player.x-battle.targetX||1)*gap
  if(battle.campaignRun)campaignStage.follow(dt,player.x-beforeTravel)
+ if(battle.columns.length&&!phasing()&&!thunderMoving()){
+  ;[player.x,player.y]=resolveColumn(player.x,player.y,player.x,player.y,body)
+ }
  player.x=clamp(player.x,66,1214)
  battle.particles=battle.particles.filter(p=>(p.l-=dt)>0);for(let p of battle.particles){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=900*dt}
 }
@@ -2026,6 +2357,7 @@ function electricArcs(dummy){
 }
 function drawCharge(dummy,opacity=1){
  const q=dummy?battle.enemy:player.charge
+ if(dummy&&battle.enemy.nefra)return false
  if(!q.lock&&!q.pulses&&!q.zapTime)return false
  if(dummy?(!battle.duel||!battle.enemy.hp||battle.enemy.down||battle.enemy.iceTime):(!player.hp||player.down||player.iceTime))return false
  const id=dummy?(battle.enemy.boss?3:2):(player.isFreezel?0:1)
@@ -2052,6 +2384,7 @@ function drawCharge(dummy,opacity=1){
 }
 
 function frostFX(){
+ paintChips()
  if(player.mirrorBurst)mirrorBlast(c,player.mirrorBurst.x,player.mirrorBurst.y,1-player.mirrorBurst.life/.34)
  for(const b of player.blooms)iceLotus(c,b.x,b.y,b.dir,b.time)
  c.save();c.translate(player.x,player.y-player.z)
@@ -2061,12 +2394,34 @@ function frostFX(){
   snow(c,player.cast.time,55+95*Math.min(1,p*2),Math.sin(Math.PI*p))
  }
  c.restore()
- for(const s of player.shards){
-  const p=1-s.life/.32
-  for(let i=0;i<22;i++){
-   const a=i*2.4,r=(38+i%6*15)*p
-   rect(s.x+Math.cos(a)*r,s.y+Math.sin(a)*r+58*p*p,3+i%5,3+i%7,i%2?'#94ecff':'#ebffff')
-  }
+}
+
+// Age is advanced by the simulation. Rendering only samples the trajectory.
+const chipColors={
+ ice:['#92eaff','#edffff','#48bddd'],
+ stone:['#777782','#b6b5bc','#51515d'],
+ sandstone:['#bc7537','#ffc676','#895027']
+}
+function scatter(kind,x,y,soft=false,dir=0){
+ const pillar=kind==='sandstone',n=pillar?40:soft?10:20
+ for(let i=0;i<n;i++){
+  const a=i*2.4,speed=(soft?50:160)+i%5*13
+  const color=pillar&&i%20>=17?(i%20===19?'#ffcc54':'#253873'):chipColors[kind][i%3]
+  battle.chips.push({x,y:y-12-(i*29%(pillar?166:120)),kind,color,
+   vx:Math.cos(a)*speed+dir*70,vy:Math.sin(a)*speed-55,
+   r:(pillar?5:3)+i%5,age:0,duration:pillar?.65:kind==='ice'?.35:.4})
+ }
+}
+function paintChips(){
+ for(const f of battle.chips){
+  const t=f.age,p=t/f.duration,r=f.r
+  c.save();c.translate(f.x+f.vx*t,f.y+f.vy*t+440*t*t)
+  c.globalAlpha=1-p*p;c.rotate(t*8+r);c.fillStyle=f.color
+  c.beginPath();c.moveTo(-r,-r*.5);c.lineTo(r,-r)
+  if(f.kind!=='ice')c.lineTo(r*.75,r*.6)
+  c.lineTo(-r*.4,r);c.fill()
+  c.globalAlpha=.14*(1-p);c.fillRect(-2*r,-2*r,4*r,4*r)
+  c.restore()
  }
 }
 
@@ -2107,7 +2462,11 @@ function actor(dummy){
  const proneTime=dummy?battle.enemy.down:player.down
  const risingPose=proneTime<.21&&(dummy?battle.enemy.archer||(!battle.enemy.boss&&!battle.enemy.rearFace):player.isFreezel||player.isRaika||!player.rearFace)
  const opacity=protectedBody&&(!proneTime||risingPose) ? .73 : 1
- if(!dummy&&player.venom&&!player.iceTime){
+ if(!dummy&&player.charge.petrified){
+  c.save();c.translate(player.x,player.y-player.z);c.scale(player.facing,1)
+  if(player.isRaika)raiSprite(c,34);else sprite(c,player.isFreezel?53:54)
+  c.restore()
+ }else if(!dummy&&player.venom&&!player.iceTime){
   c.save();c.shadowBlur=16+6*Math.sin(battle.time*4);c.shadowColor='#a421ff'
   if(!drawCharge(false,opacity))drawActor(false,opacity)
   c.restore();poisonFX()
@@ -2144,10 +2503,11 @@ function drawActor(dummy,opacity=1){
   const phase=(BLOCK_TIME-block)/BLOCK_TIME
   c.translate(Math.round(2.5*(1-phase)*Math.cos(phase*4*Math.PI)),0)
  }
+ if(dummy&&battle.enemy.nefra){drawQueen(battle.enemy);c.restore();return}
  if(dummy&&battle.enemy.sentinel){drawSentinel(battle.enemy);c.restore();return}
  if(dummy&&battle.enemy.scorpion){drawScorp(battle.enemy);c.restore();return}
  if(dummy&&battle.enemy.archer){drawArcher(battle.enemy);c.restore();return}
- if(dummy&&battle.duel&&battle.enemy.hp&&battle.enemy.iceTime){c.scale(battle.enemy.face,1);sprite(c,(battle.enemy.boss?34:33)+(battle.enemy.iceTime>ICE_STILL?0:4));c.restore();return}
+ if(dummy&&battle.duel&&battle.enemy.hp&&battle.enemy.iceTime){c.translate(0,-battle.enemy.height);c.scale(battle.enemy.face,1);sprite(c,(battle.enemy.boss?34:33)+(battle.enemy.iceTime>ICE_STILL?0:4));c.restore();return}
  if(!dummy&&(player.isRaika||player.isFreezel||player.iceTime)){
   const pose=player.iceTime?(player.isFreezel?31:32)+(player.iceTime>ICE_STILL?0:4):fighterFrame(player)
   c.translate(0,-player.z);c.scale((player.stun||player.down||player.falling||!player.hp)&&player.rearFace||player.facing,1)
@@ -2324,8 +2684,10 @@ function withVisibleFoe(target,paint){
  try{paint()}finally{[battle.enemy,battle.targetX,battle.targetY,battle.shake]=previous}
 }
 function chapterDraw(){
+ queenWarnings()
  const list=battle.foes.filter(e=>e.hp||e.fade||e.boss)
- for(const target of [...list,{player:true,y:player.y}].sort((a,b)=>a.y-b.y)){
+ for(const target of [...list,...battle.columns,{player:true,y:player.y}].sort((a,b)=>a.y-b.y)){
+  if(battle.columns.includes(target)){drawColumn(target);continue}
   if(target.player){actor(false);continue}
   withVisibleFoe(target,()=>{
    actor(true);if(!target.hp)return;burnFX()
@@ -2566,7 +2928,7 @@ function flyArrow(s,dt){
  if(player.mirror&&crosses(player.mirror.x,player.mirror.y,26)){player.mirror.hit=true;snapArrow(s);return false}
  if(playerInvulnerable()||player.down||h<player.z||h>player.z+body.height||!crosses(player.x,player.y,body.half))return true
  if(defend(null,'block',s.dir)){snapArrow(s);return false}
- if(stormArmor(14)){snapArrow(s);return false}
+ if(breakControl(14)||stormArmor(14)){snapArrow(s);return false}
  // Projectiles interrupt the stance without triggering the counter.
  player.cast=null;clearInput();stopMotion();player.atk=player.queued=player.run=0;player.guard=player.rush=false
  player.rearFace=s.dir===player.facing?player.facing:0
@@ -2691,7 +3053,7 @@ async function prepareSandSprites(){
   }
   throw Error('Cannot decode '+source)
  }
- await Promise.all([ready(sentinelArt,'guard-v2.webp','guard-fallback.png'),ready(scorpArt,'scorpion-v3.webp'),ready(strideArt,'scorpion-steps.webp')])
+ await Promise.all([ready(queenArt,'nefra.webp'),ready(sentinelArt,'guard-v2.webp','guard-fallback.png'),ready(scorpArt,'scorpion-v3.webp'),ready(strideArt,'scorpion-steps.webp')])
 }
 const sentinelRects=[[195,222,94,163],[213,212,96,146],[217,209,104,144],[254,205,94,151],[197,216,97,149],[238,219,121,151],[189,222,89,163],[179,222,84,163],[241,209,116,144],[219,210,103,145],[216,210,108,145],[212,170,102,117],[183,187,88,129],[233,165,117,114],[254,124,127,90],[228,117,112,81],[254,104,127,75],[233,168,107,116],[236,219,116,151],[193,222,95,158],[150,165,75,114],[232,215,116,148],[182,199,91,137],[193,170,97,117],[229,222,115,184],[224,222,112,181],[226,222,113,171],[198,222,99,163],[185,222,93,163],[186,212,93,146],[178,222,82,180],[249,210,107,145],[240,222,113,154],[254,203,91,147],[232,203,109,140],[254,210,114,145]]
 scorpNames.push('步行交會一','步行交會二','跑步落地一','跑步蹬地一','跑步落地二','跑步蹬地二')
@@ -3007,18 +3369,18 @@ function middle(i,t,w,box,glow,star){
  }
  return {titles,paint}
  })()
- // Enemy type and entry point for each encounter, with the palace held by guards until its boss is ready.
+ // Enemy type and entry point for each encounter, ending with Nefra alone.
  const patrol=[1080,552,80],blade=[144,637,75,'blade'],shield=[974,548,135,'shield'],bow=[1130,481,65,true]
  const groups=[
   [patrol,[170,640,75,'blade']],[[1050,494,75,'blade'],[140,612,80]],
   [shield,[120,628,78]],[[120,515,135,'shield'],patrol],
   [blade,bow],[[1030,618,75,'blade'],[115,485,65,true]],
   [shield,blade,bow],[[136,518,80],[1020,629,75,'blade'],bow],
-  [shield,[122,635,135,'shield']]
+  [[990,562,420,'nefra']]
  ]
- const sandRoute=['風蝕古道','斷輪沙丘','巨角隘口','白骨長廊','泉水渡口','棕櫚河岸','浮城之影','方尖碑','王陵前哨'].map((name,i)=>({
+ const sandRoute=['風蝕古道','斷輪沙丘','巨角隘口','白骨長廊','泉水渡口','棕櫚河岸','浮城之影','方尖碑','蛇后・奈芙菈'].map((name,i)=>({
   name,stage:Math.floor(i/2),span:i===0?0:i===8?320:i%2?590:460,
-  units:groups[i]
+  boss:i===8,units:groups[i]
  }))
  let route=cityRoute,names=cityNames,end=0
  function chooseRoute(){
@@ -3049,7 +3411,7 @@ function middle(i,t,w,box,glow,star){
  const art=src=>{const a=new Image();a.src=src;return a}
  const scenes=['sunset','avenue','bamboo','outpost'].map(n=>art(n+'.webp')).concat(gate)
  function unit([sx,sy,max,kind=false],k,boss=false){
-  return {...base,boss,scorpion:kind==="blade",sentinel:kind==="shield",x:sx>640?1360+k*45:-84,y:sy,entry:sx,max,hp:max,archer:kind===true,
+  return {...base,boss,nefra:kind==="nefra",scorpion:kind==="blade",sentinel:kind==="shield",x:sx>640?1360+k*45:-84,y:sy,entry:sx,max,hp:max,archer:kind===true,
    face:sx>player.x?-1:1,wait:.72+k*.38,shake:0,pattern:0,pressure:0}
  }
  function spawn(i){
@@ -3081,7 +3443,7 @@ function middle(i,t,w,box,glow,star){
  }
  function step(dt){
   const boss=battle.foes[0]
-  if(boss?.boss&&!boss.summoned&&boss.hp>0&&boss.hp<boss.max/2){
+  if(boss?.boss&&!boss.nefra&&!boss.summoned&&boss.hp>0&&boss.hp<boss.max/2){
    boss.summoned=true
    battle.foes.push(unit([146,630,76],0),unit([1110,490,62,true],1))
    message('赤獅召來援軍')
@@ -3111,7 +3473,7 @@ function middle(i,t,w,box,glow,star){
   const dx=Math.min(remaining,Math.max(battle.sandRun?player.x-1214:0,followStep))
   if(dx>0){
    camera+=dx;player.x-=dx;battle.targetX-=dx
-   for(const obj of [...battle.foes,...battle.shots,...battle.particles,...player.bursts,...battle.clashes,...battle.fragments,...player.shards,...player.blooms,player.mirror,player.mirrorBurst,player.melt,player.lotusAfter,...battle.skillZones.values()]){
+   for(const obj of [...battle.foes,...battle.shots,...battle.particles,...player.bursts,...battle.clashes,...battle.fragments,...battle.chips,...player.blooms,player.mirror,player.mirrorBurst,player.melt,player.lotusAfter,...battle.skillZones.values()]){
     if(obj&&Number.isFinite(obj.x))obj.x-=dx
     if(obj&&Number.isFinite(obj.X))obj.X-=dx
    }
@@ -3313,8 +3675,8 @@ function middle(i,t,w,box,glow,star){
   const won=battle.round==='通關'
   rect(0,0,1280,720,'#120e2399')
   rect(444,234,392,252,'#191426f5');rect(444,234,392,3,'#ffb55a')
-  label(won?battle.sandRun?'王陵前哨・突破':'第一章・通關':'倒下了',640,279,28,'#ffe1a4')
-  const rows=[['總殺敵數',kills],['使用技能次數',casts],['消耗時間',clock(elapsed)],[battle.sandRun?'關卡':'最佳紀錄',battle.sandRun?'第二章・前哨':best?clock(best):'—']]
+  label(won?battle.sandRun?'第二章・通關':'第一章・通關':'倒下了',640,279,28,'#ffe1a4')
+  const rows=[['總殺敵數',kills],['使用技能次數',casts],['消耗時間',clock(elapsed)],[battle.sandRun?'關卡':'最佳紀錄',battle.sandRun?'砂海殘照':best?clock(best):'—']]
   rows.forEach(([k,v],i)=>{
    label(k,483,316+i*31,17,'#d5cbdf','left');label(String(v),796,316+i*31,19,'#ffe4b1','right')
   })
